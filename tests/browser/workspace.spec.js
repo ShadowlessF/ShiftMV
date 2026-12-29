@@ -38,8 +38,8 @@ test('staff submit leave, owner approves, approval persists and shifts are block
  await expect(request.locator('.tag')).toHaveText('approved');
  await page.getByRole('button',{name:'Roster',exact:true}).click();
  await page.getByRole('button',{name:'Add shift',exact:false}).click();
- await page.getByLabel('Team member',exact:true).selectOption('person-1');
- await page.getByLabel('Date',exact:true).fill('2027-01-21');
+ await page.getByLabel('Team member',{exact:true}).selectOption('person-1');
+ await page.getByLabel('Date',{exact:true}).fill('2027-01-21');
  await page.getByRole('button',{name:'Save shift'}).click();
  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('approved leave');
  await page.getByRole('button',{name:'Close dialog'}).click();
@@ -50,17 +50,17 @@ test('staff submit leave, owner approves, approval persists and shifts are block
 test('company settings stay isolated and survive reload',async({page})=>{
  await page.goto('/dashboard.html?demo=admin');
  await page.getByRole('button',{name:'Settings',exact:true}).click();
- await page.getByLabel('Company name',exact:true).fill('Lagoon Studio');
+ await page.getByLabel('Company name',{exact:true}).fill('Lagoon Studio');
  await page.getByLabel('Annual allowance (days)').fill('35');
  await page.getByLabel('Guidance visible to your staff').fill('Uniform: navy shirt.');
  await page.getByRole('button',{name:'Save company settings'}).click();
  await page.getByRole('combobox',{name:'Company',exact:true}).selectOption('demo-1');
  await page.getByRole('button',{name:'Settings',exact:true}).click();
  await expect(page.getByLabel('Annual allowance (days)')).toHaveValue('30');
- await expect(page.getByLabel('Company name',exact:true)).toHaveValue('Coral Market');
+ await expect(page.getByLabel('Company name',{exact:true})).toHaveValue('Coral Market');
  await page.reload();
  await page.getByRole('button',{name:'Settings',exact:true}).click();
- await expect(page.getByLabel('Company name',exact:true)).toHaveValue('Lagoon Studio');
+ await expect(page.getByLabel('Company name',{exact:true})).toHaveValue('Lagoon Studio');
  await expect(page.getByLabel('Annual allowance (days)')).toHaveValue('35');
 });
 test('unconfigured cloud cannot accept credentials or imply cloud saving',async({page})=>{
