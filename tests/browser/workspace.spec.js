@@ -11,10 +11,12 @@ test('landing, desktop dashboard and mobile layouts',async({page})=>{
  await page.goto('/dashboard.html?demo=admin');
  await expect(page.getByRole('heading',{name:'Your team, in rhythm.'})).toBeVisible();
  await page.screenshot({path:'test-results/dashboard-desktop.png',fullPage:true});
+ console.log('SHIFTMV_PREVIEW_DESKTOP='+ (await page.screenshot({type:'jpeg',quality:65})).toString('base64'));
  await page.setViewportSize({width:390,height:844});
  await expect(page.getByRole('combobox',{name:'Company',exact:true})).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.screenshot({path:'test-results/dashboard-mobile.png',fullPage:true});
+ console.log('SHIFTMV_PREVIEW_MOBILE='+ (await page.screenshot({type:'jpeg',quality:65,fullPage:true})).toString('base64'));
  expect(errors).toEqual([]);
 });
 test('staff submit leave, owner approves, approval persists and shifts are blocked',async({page})=>{
