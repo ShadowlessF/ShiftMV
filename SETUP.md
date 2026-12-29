@@ -1,0 +1,63 @@
+# ShiftMV company workspaces
+
+This upgrade adds a navy, purple and pink interface, owner/company admin/staff views, company settings, invitations, a weekly roster, leave applications and approvals. The original cost and roster-optimisation demo is preserved at legacy-dashboard.html. Existing browser demo data is not overwritten or automatically uploaded.
+
+## Preview before cloud setup
+
+Open dashboard.html?demo=admin or dashboard.html?demo=staff through a web server. Use the Demo role selector to test both sides of a leave approval. Demo records are stored only in the current browser under shiftmv-workspaces-demo-v1; no credentials are accepted in this mode. Three sample companies have independent settings.
+
+## Connect a new Supabase project
+
+1. Create a Supabase project in your own account at https://supabase.com/dashboard. Choose the region appropriate to your organisation. Review the provider's current plan before creating resources. Keep the database password private.
+2. Open the project's SQL Editor. Run supabase/migrations/001_workspaces.sql once in a new, empty project. This creates the tables, row-level access policies and database functions.
+3. In Authentication settings, enable email/password sign-in and require email confirmation. Add your deployed URL as the Site URL and allow the exact dashboard redirect URL, e.g. https://shadowlessf.github.io/ShiftMV/dashboard.html. Configure your email delivery provider for real staff usage.
+4. Copy the project URL and public publishable key from the project API settings. Put them in config.js:
+   window.SHIFTMV_CONFIG = {
+     supabaseUrl: "https://YOUR_PROJECT.supabase.co",
+     supabasePublishableKey: "YOUR_PUBLIC_PUBLISHABLE_KEY"
+   };
+   Never use a service-role key or a secret key here. The file is publicly served.
+5. Deploy the static files, then open dashboard.html. Create your own account, confirm its email, sign in and create a company.
+6. As owner, open Team members → Invite member. Enter the person's exact email, name, department and role. Share the dashboard link with that person yourself. No invitation email is sent by the application. They create and verify their account with that address, then sign in or choose Check invitations. Invitations expire after seven days; preparing the same invitation renews it.
+7. Invite a second admin to review owner/admin leave. Nobody can approve their own requests.
+8. Verify with two real test companies and separate staff accounts before entering operational data. Confirm staff cannot read another company and that suspension removes access. Test password reset and email delivery using your configured provider.
+
+## What is enforced
+
+- The database determines company membership and owner/admin/staff access. A UI role selection does not grant cloud access.
+- Staff read only their own membership, shifts and leave requests. Admins see their company's records. Owners may create multiple companies and appoint admins.
+- Direct browser writes to tables are denied. Mutations run through scoped functions with a fixed search path.
+- Only verified email addresses may claim matching company invitations. Invitations cannot reactivate a suspended member or change an existing role.
+- Owners/admins cannot edit their own role or an owner's role here. Company admins cannot promote staff to admin.
+- Leave dates must start today or later, stay within one calendar year and not overlap pending or approved requests. Annual notice periods apply. Pending requests reserve annual/sick allowance.
+- Approvals and roster edits serialize by employee. Approved leave removes overlapping shifts, including a preceding overnight shift, and prevents new conflicting assignments.
+- Shift and settings versions detect stale edits. Failed saves are shown as errors. Cloud records are refreshed every 30 seconds when the workspace is visible and no form is being edited.
+
+## Policy and scope
+
+Leave uses calendar-year, calendar-day allowances; no automatic employment-year accrual, carried balances, half-days, attachments, statutory entitlement certification or historical data migration is included. Defaults are editable company settings, not legal advice. Record prior usage in an appropriate migration before real rollout. Approved leave cannot be withdrawn through this initial interface.
+
+Roster hours count scheduled duration including breaks. The weekly-hours target highlights warnings and is not a statutory validation or payroll computation. Company notes are visible guidance and are not automatically enforced. Pay rates and complete payroll stay in the original separate demo; this upgrade does not claim cloud payroll support.
+
+Company invitations are prepared in the database but are not emailed. Password recovery/confirmation email is provided by Supabase Auth and requires correct email and redirect settings. Cloud saving requires network access. Do not present demo local storage as cloud storage.
+
+## Validation
+
+The Workspace checks GitHub workflow runs calendar/validation unit tests, a PostgreSQL suite using a test-only auth.uid adapter, and Chromium browser tests at desktop and mobile sizes. It saves screenshots and a browser test report as an artifact.
+
+The PostgreSQL suite checks table access, company boundaries, role escalation, invitation email matching, suspension, leave overlap and allowance, approval effects, overnight shift overlap, and stale shift writes. It does not replace a final integration check against the real Supabase project's authentication and email configuration.
+
+Run locally with Node 22 and Python 3:
+
+    npm install
+    npm test
+    npx playwright install chromium
+    npm run test:ui
+
+For database tests use a disposable PostgreSQL 16 database only. Run tests/database-bootstrap.sql, the migration, then tests/database.sql. Never run the test bootstrap or test fixtures against production.
+
+## Documentation
+
+- https://supabase.com/docs/guides/database/postgres/row-level-security
+- https://supabase.com/docs/reference/javascript/auth-signup
+- https://supabase.com/docs/reference/javascript/auth-signinwithpassword
