@@ -31,9 +31,9 @@ async function mutation(name,args,demoChange,form){
  busy=true;const buttons=[...document.querySelectorAll('button[type=submit]')];buttons.forEach(b=>b.disabled=true);
  try{
   if(demo){
-   const previous=structuredClone(db);
-   try{demoChange();persist();}catch(err){db=previous;throw err;}
-  }else{await call(name,args);}
+   const previous=structuredClone(db), previousId=cid;
+   try{demoChange();persist();}catch(err){db=previous;cid=previousId;throw err;}
+  }else{const result=await call(name,args);if(name==='create_company'){cid=result;page='overview';}}
   close();
   if(!demo){try{await refresh();}catch(err){loadError='Saved, but the refreshed view could not be loaded. Please refresh.';notify(loadError);render();return;}}
   render();notify(demo?'Saved in this browser · demo only':'Saved to your company workspace');
@@ -139,11 +139,17 @@ function exportRoster(){
  const rows=[['Company','Employee','Department','Date','Shift','Start (Maldives)','End (Maldives)','Hours'],...shifts().filter(s=>s.day>=week&&s.day<=addDays(week,6)).map(s=>[company().name,person(s.user_id),scoped('members').find(m=>m.user_id===s.user_id)?.department,s.day,s.label,time(s.start_time),time(s.end_time),shiftHours(s)])];
  const url=URL.createObjectURL(new Blob([rows.map(r=>r.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='ShiftMV-'+week+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-async function signOut(){if(demo&&!client)client=await connect();if(!demo&&client){const {error}=await client.auth.signOut();if(error)throw error;}generation++;db=null;demo=false;uid=null;cid=null;authMode='login';loadError='';close();auth();}
+async function signOut(){if(demo&&!client)client=await connect();if(!demo&&client){const {error}=await client.auth.signOut();if(error)throw error;}generation++;db=null;demo=false;uid=null;cid=null;authMode='login';loadError='';close();history.replaceState(null,'',location.pathname);auth();}
 document.addEventListener('change',event=>{
  const el=event.target;
  if(el.id==='company-switch'){cid=el.value;week=monday();page='overview';render();}
- if(el.id==='demo-role'){uid=el.value==='staff'?'person-1':'person-0';page='overview';render();}
+ if(el.id==='demo-role'&&demo){
+  const next=el.value==='staff'?'person-1':'person-0';
+  const access=db.members.filter(m=>m.user_id===next&&m.active);
+  if(!access.length){el.value=manager()?'admin':'staff';notify('No active sample profile for this view.');return;}
+  uid=next;if(!member())cid=access[0].company_id;
+  page='overview';render();
+ }
  if(el.id==='shift-pattern'&&el.value!==''){const p=company().settings.shiftPatterns[Number(el.value)],f=$('#shift-form');f.elements.label.value=p.name;f.elements.start.value=p.start;f.elements.end.value=p.end;}
 });
 document.addEventListener('click',async event=>{
@@ -157,7 +163,7 @@ document.addEventListener('click',async event=>{
  if(b.dataset.editMember){editMember(b.dataset.editMember);return;}
  if(b.dataset.review){
   const l=scoped('leaves').find(l=>l.id===b.dataset.review),decision=b.dataset.decision;
-  show(decision==='approved'?'Approve this time off?':'Decline this request?','<form id="review-form" class="form-stack"><input type="hidden" name="id" value="'+e(l.id)+'"><input type="hidden" name="decision" value="'+decision+'"><p>'+e(person(l.user_id))+' · '+fmtDay(l.starts_on)+' – '+fmtDay(l.ends_on)+'</p>'+(decision==='approved'?'<div class="notice">Approving removes any shifts that overlap this leave, including overnight shifts.</div>':'')+'<label>Note to staff<textarea name="note" maxlength="1000" '+(decision==='rejected'?'required':'')+'></textarea></label><button type="submit" class="primary">Confirm '+(decision==='approved'?'approval':'decline')+'</button><p class="error-text" role="alert"></p></form>');return;
+  show(decision==='approved'?'Approve this time off?':'Decline this request?','<form id="review-form" class="form-stack"><input type="hidden" name="request_id" value="'+e(l.id)+'"><input type="hidden" name="decision" value="'+decision+'"><p>'+e(person(l.user_id))+' · '+fmtDay(l.starts_on)+' – '+fmtDay(l.ends_on)+'</p>'+(decision==='approved'?'<div class="notice">Approving removes any shifts that overlap this leave, including overnight shifts.</div>':'')+'<label>Note to staff<textarea name="note" maxlength="1000" '+(decision==='rejected'?'required':'')+'></textarea></label><button type="submit" class="primary">Confirm '+(decision==='approved'?'approval':'decline')+'</button><p class="error-text" role="alert"></p></form>');return;
  }
  if(b.dataset.cancelLeave){const id=b.dataset.cancelLeave;show('Cancel your request?','<p>Your reserved leave days will become available again.</p><div class="form-actions"><button data-action="close">Keep request</button><button class="danger" data-confirm-cancel="'+e(id)+'">Cancel request</button></div>');return;}
  if(b.dataset.confirmCancel){await mutation('cancel_leave',{request_id:b.dataset.confirmCancel},()=>{const l=db.leaves.find(l=>l.id===b.dataset.confirmCancel);if(l.status!=='pending'||l.user_id!==uid)throw Error('Only your pending requests can be cancelled.');l.status='cancelled';});return;}
@@ -222,8 +228,8 @@ document.addEventListener('submit',async event=>{
   await mutation('submit_leave',{cid,leave_kind:v.kind,first_day:v.first,last_day:v.last,leave_reason:v.reason.trim()},()=>{db.leaves.unshift({id:crypto.randomUUID(),company_id:cid,user_id:uid,kind:v.kind,starts_on:v.first,ends_on:v.last,reason:v.reason.trim(),status:'pending',decision_note:'',created_at:new Date().toISOString()});noteActivity('Leave request submitted');},f);return;
  }
  if(f.id==='review-form'){
-  await mutation('review_leave',{request_id:v.id,decision:v.decision,note:v.note.trim()},()=>{
-   const l=db.leaves.find(l=>l.id===v.id);
+  await mutation('review_leave',{request_id:v.request_id,decision:v.decision,note:v.note.trim()},()=>{
+   const l=db.leaves.find(l=>l.id===v.request_id);
    if(l.status!=='pending')throw Error('This request was already processed.');
    if(l.user_id===uid)throw Error('Another company admin must review your request.');
    l.status=v.decision;l.decision_note=v.note.trim();l.reviewed_by=uid;l.reviewed_at=new Date().toISOString();
