@@ -36,8 +36,8 @@ test('staff submit leave, owner approves, approval persists and shifts are block
  await expect(request.locator('.tag')).toHaveText('approved');
  await expect(request).toContainText('Enjoy your time away.');
  await page.getByRole('button',{name:'Roster',exact:true}).click();
- await page.getByRole('button',{name:'Add shift',exact:false}).click();
- await page.getByLabel('Team member',{exact:true}).selectOption('person-1');
+ await page.locator('.page-title').getByRole('button',{name:/Add shift/}).click();
+ await page.getByRole('dialog').getByRole('combobox',{name:'Team member',exact:true}).selectOption('person-1');
  await page.getByLabel('Date',{exact:true}).fill('2027-01-21');
  await page.getByRole('button',{name:'Save shift'}).click();
  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('approved leave');
@@ -87,4 +87,28 @@ test('reduced motion preference disables repeating animation',async({page})=>{
  await page.goto('/dashboard.html?demo=admin');
  const animation=await page.locator('.orbit').first().evaluate(el=>getComputedStyle(el).animationName);
  expect(animation).toBe('none');
+});
+
+test('staff see the decision note, can cancel pending leave and regain the reserved days',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.goto('/dashboard.html?demo=admin');
+ const timeOff=page.getByRole('button',{name:/Time off/});
+ const settings=page.getByRole('button',{name:'Settings',exact:true});
+ await expect(settings).toBeInViewport({ratio:1});
+ await timeOff.click();
+ await page.getByRole('button',{name:'Decline',exact:true}).click();
+ await page.getByLabel('Note to staff').fill('Please choose alternate dates.');
+ await page.getByRole('button',{name:'Confirm decline'}).click();
+ await page.getByRole('combobox',{name:'Demo role'}).selectOption('staff');
+ await timeOff.click();
+ await expect(page.getByText('Admin note: Please choose alternate dates.')).toBeVisible();
+ const balance=page.locator('.metric').filter({hasText:'Your annual leave'}).locator('.value');
+ await expect(balance).toHaveText('30');
+ await page.getByRole('button',{name:/Request leave/}).click();
+ await page.getByRole('button',{name:'Submit request'}).click();
+ await expect(balance).toHaveText('29');
+ await page.getByRole('button',{name:'Cancel request',exact:true}).click();
+ await page.getByRole('dialog').getByRole('button',{name:'Cancel request'}).click();
+ await expect(balance).toHaveText('30');
+ await expect(page.getByText('cancelled',{exact:true})).toBeVisible();
 });
