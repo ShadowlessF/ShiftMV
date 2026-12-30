@@ -100,3 +100,12 @@ select test.assert((select id=any(:'remove'::uuid[]) from public.shifts where da
 select public.apply_roster(:'company',:'mon',1,:'snapshot',:'remove',jsonb_set(:'draft','{0,start_time}','"09:00"'));
 select test.assert((select start_time='09:00' from public.shifts where day=:'mon'),'Rebuild saved');
 reset role;
+
+-- The existing company settings API stores the optional headcount per company.
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
+select public.update_company(id,name,industry,settings || '{"staffCount":12}'::jsonb,version)
+ from public.companies where id=:'company';
+select test.assert((select settings->'staffCount'='12'::jsonb from public.companies where id=:'company'),'Owner saves a staff target');
+reset role;
+select test.assert((select not settings ? 'staffCount' from public.companies where id='b0000000-0000-0000-0000-000000000001'),'Staff target is isolated');

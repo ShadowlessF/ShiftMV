@@ -222,3 +222,19 @@
  .roster-panel .toolbar:first-child>.row:nth-child(2) button:first-child{padding-inline:3px}
  .page-roster button{padding:8px;font-size:12px}
 }
+
+/* Company staffing controls */
+.staffing .tag{background:#202944;color:var(--cyan);border-color:#35466c}
+.staffing-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.staffing-fields label{font-size:14px;color:var(--text)}
+.staffing-fields input{font-size:18px;font-weight:600;min-width:0}
+.staffing-fields input::placeholder{color:var(--muted);font-weight:400}
+.staffing-fields .hint{margin:8px 0 0}
+.staffing-footer{border-top:1px solid var(--line);margin-top:18px;padding-top:16px}
+#staff-progress{font-size:13px;color:var(--cyan);margin:0}
+.staffing-summary{background:var(--panel2);border-bottom:1px solid var(--line)}
+.staffing-summary strong{font-size:14px}
+@media(max-width:680px){
+ .staffing-fields{grid-template-columns:minmax(0,1fr);gap:18px}
+ .staffing-footer button{width:100%}
+}
