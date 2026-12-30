@@ -39,7 +39,7 @@ export function phoneRoster({days,index,team,shifts,leaves,manager,fmtDay,today,
     const shift=mine.work.find(s=>s.day===d);
     const leave=mine.absences.find(l=>l.starts_on<=d&&l.ends_on>=d);
     return '<div class="personal-day agenda-row '+(d===today?'current':'')+'"><span><b>'+fmtDay(d,{weekday:'long'})+'</b><small>'+fmtDay(d)+(d===today?' · Today':'')+'</small></span>'+shiftBadge(shift,leave,false)+'</div>';
-   }).join('')+'<button class="primary full-leave" data-action="request-leave">Request leave</button></div>';
+   }).join('')+'</div>';
  }
  const selected=days[index];
  const rows=records.map(({m,work,hours,absences})=>{

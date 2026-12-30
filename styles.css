@@ -83,13 +83,28 @@
 .cover-row small{color:var(--warn)}
 
 /* Touch roster and navigation */
-.phone-logo,.phone-roster{display:none}
+.phone-logo,.phone-roster,.phone-leave{display:none}
+[data-action="export"] svg{vertical-align:middle}
 .nav-icon{display:grid;place-items:center}
 @media(max-width:900px){
  .phone-logo{display:block;margin-bottom:28px}
  .phone-roster{display:block;padding:0 16px 16px}
  .weekly-grid{display:none}
- .roster-panel .toolbar:first-child{gap:12px;padding:15px 16px}
+ .roster-panel .toolbar:first-child{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;padding:10px 12px}
+ .roster-panel .toolbar .week-label{min-width:0;font-size:13px}
+ .roster-panel .toolbar [data-action="export"] span{display:none}
+ .roster-panel .toolbar .row{gap:3px}
+ .roster-panel .toolbar:first-child>.row:nth-child(2) button{min-width:44px}
+ .roster-panel .toolbar:first-child>.row:nth-child(2) button:first-child{padding-inline:8px}
+ .roster-panel .toolbar:first-child>.row:nth-child(2) button:last-child{background:transparent}
+ .roster-panel .toolbar:first-child>.row:first-child button{font-size:22px;min-width:40px;padding:4px 8px}
+ .page-roster{align-items:center}
+ .planner-strip{margin-bottom:12px}
+ .planner-strip .hint{display:none}
+ .planner-strip>div{display:none}
+ .planner-strip.panel{border:0;background:none;padding:0;display:block}
+ .planner-strip.panel button{background:#1e1831;color:#e2c2ff;border-color:#492c5e;text-align:left;padding:10px 14px}
+ .planner-strip.panel button:after{content:'›';float:right;font-size:18px;line-height:1}
  .roster-panel .toolbar:first-child>.row{width:100%;justify-content:space-between}
  .roster-panel .toolbar:first-child>.row:nth-child(2){gap:6px}
  .roster-panel .toolbar:first-child>.row:nth-child(2) button{flex:1;color:#d0d5eb;border-color:transparent;padding:9px 4px;font-size:13px}
@@ -115,7 +130,7 @@
  .agenda-badge.away{background:#1c3b34;color:#9aefc1}
  .agenda-badge.free{background:transparent;border:1px dashed #444d68;color:#c2cae2}
  .personal-day.current>span:first-child b{color:#ff80cd}
- .full-leave{width:100%;margin-top:14px}
+ .phone-leave{display:block}
  .planner-strip{padding:14px 16px;gap:10px}
  .planner-strip button{width:100%}
  .planner-strip>div strong{display:none}
@@ -163,7 +178,8 @@
  .panel-head{gap:7px}
  .week-label{font-size:13px}
  .roster-panel .toolbar .row{gap:5px}
- .roster-panel button[data-week]{font-size:22px;width:44px;padding:4px}
+ .roster-panel button[data-week]{font-size:22px;width:40px;padding:4px}
+ .page-roster.page-title{margin-bottom:12px;align-items:center}
  .agenda-row{font-size:14px}
  .availability input+span{min-height:40px}
  .metric .metric-icon{display:none}
@@ -200,5 +216,9 @@
  .panel-body,.panel-head{padding:13px 12px}
  .panel-head h2{font-size:17px}
  .week-strip{gap:3px}
+ .roster-panel .toolbar:first-child{gap:3px;padding-inline:6px}
+ .roster-panel .toolbar .week-label{font-size:12px}
+ .roster-panel .toolbar:first-child>.row:nth-child(2){gap:0}
+ .roster-panel .toolbar:first-child>.row:nth-child(2) button:first-child{padding-inline:3px}
  .page-roster button{padding:8px;font-size:12px}
 }

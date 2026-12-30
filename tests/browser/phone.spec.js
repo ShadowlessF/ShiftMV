@@ -16,7 +16,7 @@ test('phone managers can view and edit one day without scrolling sideways',async
  await expect(page.getByLabel('Date',{exact:true})).toHaveValue('2027-01-06');
  await page.getByLabel('Shift name').fill('Opening team');
  await button(page,'Save shift').tap();
- await expect(page.getByText('Opening team',{exact:true})).toBeVisible();
+ await expect(page.locator('.phone-roster').getByText('Opening team',{exact:true})).toBeVisible();
  await button(page,'Next week').tap();
  await expect(button(page,'Wednesday 13 January')).toHaveAttribute('aria-pressed','true');
  await button(page,'Today').tap();
@@ -34,8 +34,7 @@ test('phone managers can view and edit one day without scrolling sideways',async
 });
 test('small phone staff can view their seven days and open leave without manager controls',async({page})=>{
  await page.setViewportSize({width:320,height:680});
- await page.goto('/dashboard.html?demo=staff');
- await button(page,'Roster').tap();
+ await page.goto('/dashboard.html?demo=staff#roster');
  await expect(page.locator('.personal-day')).toHaveCount(7);
  await expect(page.locator('.personal-day').first()).toContainText('06:00');
  await expect(page.locator('.personal-day').last()).toContainText('Off');

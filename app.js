@@ -60,7 +60,7 @@ function startDemo(role='admin'){
  try{db=JSON.parse(localStorage.getItem(key));}catch{}
  if(!db||!Array.isArray(db.companies)||!Array.isArray(db.members)||!Array.isArray(db.shifts)||!Array.isArray(db.leaves))db=makeDemo();
  uid=role==='staff'?'person-1':'person-0';cid=db.companies.find(c=>db.members.some(m=>m.company_id===c.id&&m.user_id===uid&&m.active))?.id;
- page='overview';render();
+ page=location.hash==='#roster'?'roster':'overview';render();
 }
 function auth(){
  root.innerHTML='<div class="auth-layout"><section class="auth-story">'+logo()+'<div class="eyebrow">Your team, in sync</div><h1>A better rhythm<br>for <span>every day.</span></h1><p>One place for your people, their shifts, and the time they need away.</p><div class="orbit-art" aria-hidden="true">'+Array.from({length:9},()=>'<i></i>').join('')+'</div></section><section class="auth-main"><div class="auth-card"><div class="phone-logo">'+logo()+'</div>'+
@@ -132,9 +132,9 @@ async function savePlan(form){
 }
 function roster(){
  const days=Array.from({length:7},(_,i)=>addDays(week,i)),ws=shifts().filter(s=>days.includes(s.day));
- return title('Roster',manager()?'Generate a draft from opening hours or assign shifts by hand.':'Your shifts and approved time off.',manager()?'<div class="row wrap"><button data-action="new-shift">＋ Add shift</button><button class="primary" data-action="preview-roster">Auto-roster</button></div>':'')+
+ return title('Roster',manager()?'Generate a draft from opening hours or assign shifts by hand.':'Your shifts and approved time off.',manager()?'<div class="row wrap"><button data-action="new-shift">＋ Add shift</button><button class="primary" data-action="preview-roster">Auto-roster</button></div>':'<button class="primary phone-leave" data-action="request-leave">Request leave</button>')+
  (manager()?'<div class="panel planner-strip row between wrap"><div><strong>Auto-rostering</strong><p class="hint">'+(company().settings.autoRoster?'Company hours and staffing saved':'Default hours 06:00–22:00 daily · 1 person at a time')+' · '+team().filter(m=>availabilityFor(m,company().settings.autoRoster||defaultRules()).some(Boolean)).length+' included</p></div><button data-action="roster-settings">Opening hours & staffing</button></div>':'')+
- '<div class="panel roster-panel"><div class="toolbar"><div class="row"><button data-week="-1" aria-label="Previous week">‹</button><span class="week-label">'+fmtDay(week)+' – '+fmtDay(addDays(week,6))+'</span><button data-week="1" aria-label="Next week">›</button></div><div class="row"><button data-action="this-week">Today</button><button data-action="export">↓ Export CSV</button></div></div>'+
+ '<div class="panel roster-panel"><div class="toolbar"><div class="row"><button data-week="-1" aria-label="Previous week">‹</button><span class="week-label">'+fmtDay(week)+' – '+fmtDay(addDays(week,6))+'</span><button data-week="1" aria-label="Next week">›</button></div><div class="row"><button data-action="this-week">Today</button><button data-action="export" aria-label="Export CSV"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 16v5h16v-5"/></svg><span> Export CSV</span></button></div></div>'+
  phoneRoster({days,index:dayIndex,team:team(),shifts:shifts(),leaves:ownLeaves(),manager:manager(),fmtDay,today:today(),weeklyHours:company().settings.weeklyHours})+
  '<div class="table-scroll weekly-grid"><table class="data-table roster"><thead><tr><th>Team member</th>'+days.map(d=>'<th>'+dayName(d)+'<br><span style="color:'+(d===today()?'var(--pink)':'var(--text)')+'">'+fmtDay(d)+'</span></th>').join('')+'<th>Hours</th></tr></thead><tbody>'+
  team().map((m,i)=>'<tr><td><div class="row">'+avatar(m,i)+'<div class="person-info"><p>'+e(m.full_name)+'</p><small>'+e(m.department)+'</small></div></div></td>'+days.map(d=>{
