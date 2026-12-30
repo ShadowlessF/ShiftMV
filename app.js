@@ -1,10 +1,11 @@
+import {subscriptionLink,openSubscriptions} from './subscriptions.js?v=2.7';
 import {timeCard,attendanceLog,demoPunch} from './attendance.js?v=2.6';
 import {staffingPanel,bindStaffing,readStaffCount,syncMinimum,teamSummary} from './staffing.js?v=2.5';
 import {icons,phoneRoster} from './phone.js';
 import {planWeek,assessLeave,defaultRules,availabilityFor} from './planner.js?v=2.6';
 import {rosterRulesPanel,readRules,copyHours,previewBody,coveragePanel} from './roster-ui.js';
 import {defaults,today,addDays,monday,daysBetween,shiftHours,shiftOverlapsLeave,escapeHtml as e,csvCell,availableDays,checkLeave,makeDemo} from './core.js';
-import {connect,call,loadWorkspace} from './cloud.js?v=2.4';
+import {connect,call,loadWorkspace} from './cloud.js?v=2.7';
 const $=s=>document.querySelector(s), root=$('#root'), modal=$('#modal');
 let client=null,db=null,demo=false,uid=null,cid=null,page='overview',week=monday(),authMode='login',busy=false,loadedAt=null,loadError='',recovering=false,generation=0,refreshing=false;
 const key='shiftmv-workspaces-demo-v1';
@@ -77,12 +78,25 @@ function auth(){
  (authMode==='login'?'<button class="ghost sub-link" data-auth="reset">Forgot password?</button>':authMode!=='password'?'<button class="ghost sub-link" data-auth="login">Back to sign in</button>':'')+
  '<hr class="divider"><div class="row"><button data-demo="admin" style="flex:1">Explore admin demo</button><button data-demo="staff" style="flex:1">Staff demo</button></div><p class="footer-note">Demo data stays in this browser. No real accounts are created.<br><a href="./">← Back to ShiftMV</a></p></div></section></div>';
 }
+const subscriptionSetup=new URLSearchParams(location.search).get('subscriptions')==='setup';
+let openedSubscriptions=false;
+function platformLink(){
+ return demo?'':subscriptionLink(db.subscriptionAccess,subscriptionSetup);
+}
+function viewSubscriptions(){
+ if(demo||!db)return;
+ return openSubscriptions({modal,show,access:db.subscriptionAccess,user:db.user,call});
+}
 function onboarding(){
- root.innerHTML='<div class="onboarding">'+logo()+'<div class="page-title"><div class="eyebrow">Let’s get started</div><h1 style="margin:14px 0">Your first company workspace.</h1><p>If your company invited you, use the same verified email address and check invitations.</p></div><div class="row wrap" style="margin-bottom:24px"><button data-action="accept">Check invitations</button><button data-action="signout" class="ghost">Sign out</button></div>'+createCompanyForm()+'</div>';
+ root.innerHTML='<div class="onboarding">'+logo()+'<div class="page-title"><div class="eyebrow">Let’s get started</div><h1 style="margin:14px 0">Your first company workspace.</h1><p>If your company invited you, use the same verified email address and check invitations.</p></div><div class="row wrap" style="margin-bottom:24px"><button data-action="accept">Check invitations</button><button data-action="signout" class="ghost">Sign out</button></div>'+platformLink()+createCompanyForm()+'</div>';
 }
 function createCompanyForm(){return '<form id="company-form" class="panel panel-body form-stack"><label>Company name<input name="name" minlength="2" maxlength="100" required placeholder="Your business name"></label><label>Your name<input name="person" maxlength="100" required></label><label>Business type<select name="industry">'+['Café & restaurant','Retail','Hospitality','Salon & wellness','Office & services','Other'].map(v=>'<option>'+v+'</option>').join('')+'</select></label><button type="submit" class="primary">Create company workspace</button><p class="error-text" role="alert"></p></form>';}
 function render(){
  if(!db)return auth();
+ if(subscriptionSetup&&!demo&&!openedSubscriptions&&!modal.open){
+  openedSubscriptions=true;
+  void viewSubscriptions();
+ }
  if(!company()||!member())return onboarding();
  const m=member(),pending=ownLeaves().filter(l=>l.status==='pending').length;
  root.innerHTML='<div class="app"><aside class="sidebar">'+logo()+'<select class="company-select" id="company-switch" aria-label="Company">'+db.companies.filter(c=>db.members.some(m=>m.company_id===c.id&&m.user_id===uid&&m.active)).map(c=>'<option value="'+e(c.id)+'" '+(c.id===cid?'selected':'')+'>'+e(c.name)+'</option>').join('')+'</select><div><div class="nav-label">Your workspace</div><nav class="nav" aria-label="Workspace">'+Object.keys(titles).filter(k=>manager()||!['team','settings'].includes(k)).map(k=>'<button data-page="'+k+'" class="'+(page===k?'active':'')+'" '+(page===k?'aria-current="page"':'')+'><span class="nav-icon" aria-hidden="true">'+icons[k]+'</span>'+({overview:'Overview',roster:'Roster',team:'Team members',leave:'Time off',settings:'Settings'}[k])+(k==='leave'&&pending?'<span class="tag">'+pending+'</span>':'')+'</button>').join('')+'</nav></div><div class="sidebar-bottom">'+
@@ -131,7 +145,7 @@ function overview(){
  const hours=ws.reduce((a,s)=>a+shiftHours(s),0),onToday=shifts().filter(s=>s.day===today()).length;
  const days=Array.from({length:7},(_,i)=>addDays(week,i)),totals=days.map(d=>ws.filter(s=>s.day===d).reduce((a,s)=>a+shiftHours(s),0)),max=Math.max(1,...totals);
  return title('Your team, in rhythm.',e(fmtDay(today(),{weekday:'long',day:'numeric',month:'long',year:'numeric'})),manager()?'<button class="primary" data-action="new-shift">＋ Add a shift</button>':'<button class="primary" data-action="request-leave">＋ Request leave</button>')+
- attendanceCard()+
+ platformLink()+attendanceCard()+
  '<section class="welcome"><div class="welcome-text"><div class="eyebrow">'+(manager()?'Your company at a glance':'Your personal workspace')+'</div><h2>Hello, '+e(me.full_name.split(' ')[0])+'. Let’s make it a good day.</h2><p>'+ (pending.length?'You have '+pending.length+' '+(manager()?'leave requests to review.':'leave requests awaiting a decision.'):'Your workspace is up to date. Here’s what’s happening with your team.')+'</p></div><div class="orbit" aria-hidden="true"></div><div class="orbit two" aria-hidden="true"></div><div class="floating-card" aria-hidden="true"><small>This week’s rhythm</small><strong>'+hours+' <span class="accent">hrs</span></strong><small>Across '+ws.length+' assignments</small></div></section>'+
  '<div class="metrics">'+metric(manager()?'Team members':'Annual days available',manager()?team().length:availableDays(ownLeaves(),uid,'annual',today().slice(0,4),settings),manager()?'Active in this company':'This calendar year','♧')+metric('Scheduled hours',hours+'<span style="font-size:16px;color:var(--muted)"> h</span>',fmtDay(week)+' – '+fmtDay(addDays(week,6)),'◷')+metric('Shifts today',onToday,'Maldives local time','▦')+metric('Pending leave',pending.length,manager()?'Awaiting a decision':'We’ll show the decision here','↗',true)+'</div>'+
  '<div class="grid2"><section class="panel"><div class="panel-head row between"><div><h2>This week’s rhythm</h2><small>Scheduled hours by day</small></div><button class="ghost" data-page="roster">View roster ↗</button></div><div class="panel-body"><div class="bar-chart">'+days.map((d,i)=>'<div class="bar-group"><small>'+totals[i]+'h</small><div class="bar" style="height:'+Math.max(3,totals[i]/max*100)+'px;animation-delay:'+i*.05+'s"></div><small>'+dayName(d)+'</small></div>').join('')+'</div></div></section><section class="panel"><div class="panel-head row between"><h2>Leave requests</h2><span class="tag">'+pending.length+' pending</span></div><div class="panel-body">'+(pending.slice(0,3).map(l=>'<div class="list-item"><div class="row"><span class="avatar pink">'+e(initials(person(l.user_id)))+'</span><div class="person-info"><p>'+e(person(l.user_id))+'</p><small>'+e(l.kind)+' · '+fmtDay(l.starts_on)+' – '+fmtDay(l.ends_on)+'</small></div><button class="ghost spacer" data-page="leave" aria-label="View leave request">↗</button></div></div>').join('')||'<div class="empty"><h3>All caught up.</h3><p>No pending requests.</p></div>')+'</div></section></div>'+
@@ -274,6 +288,7 @@ document.addEventListener('click',async event=>{
  if(b.dataset.revoke){const id=b.dataset.revoke;await mutation('revoke_invitation',{invitation_id:id},()=>{db.invitations=db.invitations.filter(i=>i.id!==id);});return;}
  if(b.dataset.deleteShift){const id=b.dataset.deleteShift;await mutation('delete_shift',{shift_id:id,expected_version:Number(b.dataset.version)},()=>{if(shifts().some(s=>s.id===id&&s.checked_in_at))throw Error('Shifts with recorded attendance cannot be removed.');db.shifts=db.shifts.filter(s=>s.id!==id);});return;}
  switch(b.dataset.action){
+ case 'subscriptions':await viewSubscriptions();break;
  case 'attendance':openAttendance(page==='roster'?week:monday());break;
  case 'close':close();break;
  case 'signout':await signOut();break;
@@ -376,8 +391,9 @@ async function boot(){
   if(!client){auth();return;}
   client.auth.onAuthStateChange((event,session)=>{
    if(demo)return;
-   if(event==='PASSWORD_RECOVERY'){recovering=true;authMode='password';auth();}
-   if(event==='SIGNED_OUT'){generation++;db=null;uid=null;cid=null;authMode='login';auth();}
+   if(event==='SIGNED_IN'&&uid&&session?.user?.id!==uid){close();location.reload();return;}
+   if(event==='PASSWORD_RECOVERY'){close();recovering=true;authMode='password';auth();}
+   if(event==='SIGNED_OUT'){close();openedSubscriptions=false;generation++;db=null;uid=null;cid=null;authMode='login';auth();}
   });
   const {data:{session},error}=await client.auth.getSession();if(error)throw error;
   if(session&&!recovering){await call('accept_invitations');await refresh();render();}else if(!recovering)auth();
