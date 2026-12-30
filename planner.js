@@ -77,7 +77,7 @@ export function planWeek({cid,week,members,shifts,leaves,weeklyHours,rules,from=
  }
  for(const s of shifts){
   if(s.company_id!==cid||!people.has(s.user_id)||s.day<addDays(week,-2)||s.day>addDays(week,13))continue;
-  if(rebuild&&s.day>=from&&s.day>=week&&s.day<next){removals.push(s);continue;}
+  if(rebuild&&!s.checked_in_at&&s.day>=from&&s.day>=week&&s.day<next){removals.push(s);continue;}
   const b=span(week,s);record(s.user_id,b.start,b.end);
  }
  for(const l of leaves){
