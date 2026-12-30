@@ -8,9 +8,23 @@ test('landing, desktop dashboard and mobile layouts',async({page})=>{
  await page.goto('/');
  await expect(page.getByRole('heading',{name:/Your team./})).toBeVisible();
  await page.screenshot({path:'test-results/landing-desktop.png',fullPage:true});
+ // A full-page screenshot can include content that users cannot scroll to.
+ for(const width of [1440,390]){
+  await page.setViewportSize({width,height:680});
+  await page.mouse.move(width/2,300);
+  await page.mouse.wheel(0,10000);
+  await expect(page.locator('.landing-footer')).toBeInViewport();
+  await page.mouse.wheel(0,-10000);
+  await expect(page.locator('.landing-nav')).toBeInViewport();
+ }
+ await page.setViewportSize({width:1440,height:1000});
  await page.goto('/dashboard.html?demo=admin');
  await expect(page.getByRole('heading',{name:'Your team, in rhythm.'})).toBeVisible();
  await page.screenshot({path:'test-results/dashboard-desktop.png',fullPage:true});
+ await page.setViewportSize({width:1024,height:420});
+ await page.mouse.move(80,200);
+ await page.mouse.wheel(0,1500);
+ await expect(page.getByRole('button',{name:/Exit demo/})).toBeInViewport();
  await page.setViewportSize({width:390,height:844});
  await expect(page.getByRole('combobox',{name:'Company',exact:true})).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
