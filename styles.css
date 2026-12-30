@@ -81,3 +81,144 @@
 .cover-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid var(--line);font-size:13px}
 .cover-row p{overflow-wrap:anywhere}
 .cover-row small{color:var(--warn)}
+
+/* Touch roster and navigation */
+.phone-logo,.phone-roster,.phone-leave{display:none}
+[data-action="export"] svg{vertical-align:middle}
+.nav-icon{display:grid;place-items:center}
+@media(max-width:900px){
+ .phone-logo{display:block;margin-bottom:28px}
+ .phone-roster{display:block;padding:0 16px 16px}
+ .weekly-grid{display:none}
+ .roster-panel .toolbar:first-child{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;padding:10px 12px}
+ .roster-panel .toolbar .week-label{min-width:0;font-size:13px}
+ .roster-panel .toolbar [data-action="export"] span{display:none}
+ .roster-panel .toolbar .row{gap:3px}
+ .roster-panel .toolbar:first-child>.row:nth-child(2) button{min-width:44px}
+ .roster-panel .toolbar:first-child>.row:nth-child(2) button:first-child{padding-inline:8px}
+ .roster-panel .toolbar:first-child>.row:nth-child(2) button:last-child{background:transparent}
+ .roster-panel .toolbar:first-child>.row:first-child button{font-size:22px;min-width:40px;padding:4px 8px}
+ .page-roster{align-items:center}
+ .planner-strip{margin-bottom:12px}
+ .planner-strip .hint{display:none}
+ .planner-strip>div{display:none}
+ .planner-strip.panel{border:0;background:none;padding:0;display:block}
+ .planner-strip.panel button{background:#1e1831;color:#e2c2ff;border-color:#492c5e;text-align:left;padding:10px 14px}
+ .planner-strip.panel button:after{content:'›';float:right;font-size:18px;line-height:1}
+ .roster-panel .toolbar:first-child>.row{width:100%;justify-content:space-between}
+ .roster-panel .toolbar:first-child>.row:nth-child(2){gap:6px}
+ .roster-panel .toolbar:first-child>.row:nth-child(2) button{flex:1;color:#d0d5eb;border-color:transparent;padding:9px 4px;font-size:13px}
+ .roster-panel .toolbar.hint{border-top:1px solid var(--line);padding:15px}
+ .roster-panel .toolbar.hint>span:first-child{display:none}
+ .week-strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+ .week-strip button{padding:8px 0;display:grid;gap:2px;align-content:center;background:#1b2036;border:1px solid transparent;min-height:58px}
+ .week-strip span{font-size:11px;color:#bcc4db}
+ .week-strip b{font-size:16px}
+ .week-strip button[aria-current]{border-color:#9f75e8}
+ .week-strip button[aria-pressed=true]{background:linear-gradient(145deg,#9942d8,#d62390);color:white}
+ .week-strip button[aria-pressed=true] span{color:white}
+ .agenda-title{display:flex;gap:5px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin:21px 0 10px}
+ .agenda-title h2{font-size:17px}
+ .agenda-title>strong{color:#bc9af6}
+ .agenda-row{width:100%;display:flex;align-items:center;text-align:left;justify-content:space-between;gap:10px;min-height:76px;padding:12px 0;border:0;border-top:1px solid var(--line);background:transparent;border-radius:0;font-weight:400}
+ .agenda-row small{display:block;margin-top:3px}
+ .agenda-row>span{overflow-wrap:anywhere;min-width:0}
+ .agenda-row .above-target{color:var(--warn)}
+ .agenda-row .overnight{color:var(--cyan)}
+ .agenda-badge{flex:0 0 42%;display:grid;justify-items:center;text-align:center;gap:2px;line-height:1.4;border-radius:10px;padding:10px 4px;font-size:12px;background:#39254a;color:#efc5ff;font-variant-numeric:tabular-nums}
+ .agenda-badge.late{background:#21354a;color:#a6defb}
+ .agenda-badge.away{background:#1c3b34;color:#9aefc1}
+ .agenda-badge.free{background:transparent;border:1px dashed #444d68;color:#c2cae2}
+ .personal-day.current>span:first-child b{color:#ff80cd}
+ .phone-leave{display:block}
+ .planner-strip{padding:14px 16px;gap:10px}
+ .planner-strip button{width:100%}
+ .planner-strip>div strong{display:none}
+ .directory,.directory tbody{display:block;width:100%;min-width:0}
+ .directory thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .directory tr{display:grid;grid-template-columns:1fr auto auto;grid-template-rows:auto auto;align-items:center;gap:5px 10px;border-top:1px solid var(--line);padding:15px 16px}
+ .directory td{padding:0;border:0;overflow-wrap:anywhere;min-width:0}
+ .directory td:first-child{grid-column:1/3}
+ .directory td:nth-child(2){color:var(--muted);font-size:12px}
+ .directory td:nth-child(4){text-align:right;font-size:12px}
+ .directory td:last-child{grid-column:3;grid-row:1;justify-self:end}
+ .directory td:last-child button{color:#d0afff}
+ .auth-main,.auth-card{min-width:0}
+ .auth-layout{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:600px){
+ html{scroll-padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+ .app{padding-bottom:calc(72px + env(safe-area-inset-bottom));min-height:100dvh}
+ .sidebar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:calc(12px + env(safe-area-inset-top)) 16px 9px;gap:9px;align-items:center}
+ .sidebar .logo{padding:0;gap:5px;font-size:22px}
+ .sidebar .company-select{position:static;width:100%;font-size:14px}
+ .sidebar>div:has(.nav){display:contents}
+ .sidebar-bottom{grid-column:1/-1;min-width:0}
+ .demo-control{border:0;background:none;padding:0!important;gap:8px!important;min-width:0}
+ .demo-control>strong{color:#c0a0f0}
+ .demo-control select{max-width:140px;font-size:13px;padding:6px 3px}
+ .sidebar-bottom .cloud-account>span{display:none}
+ .sidebar-bottom .cloud-account button{font-size:13px;padding:6px}
+ .sidebar-bottom>button{font-size:12px}
+ .nav{position:fixed;bottom:0;left:0;right:0;z-index:12;display:flex;align-items:stretch;gap:2px;padding:7px 6px calc(7px + env(safe-area-inset-bottom));background:#121627;border-top:1px solid #323751;box-shadow:0 -8px 25px #06071745}
+ .nav button{flex:1;gap:5px;min-width:0;min-height:54px;font-size:11px;padding:5px 0;justify-content:flex-start}
+ .nav button.active{background:#30203f;color:#ffc9ee;box-shadow:none}
+ .nav button.active .nav-icon{color:#ff60bb}
+ .nav button .nav-icon{width:22px;height:22px}
+ .nav button .tag{top:0;right:5%;background:#932364;color:white;border-radius:15px;padding:2px 5px}
+ .nav button:hover{transform:none}
+ .page-roster>div:first-child p{display:none}
+ .page-roster>div:last-child:not(:first-child){flex:1;justify-content:end;gap:6px}
+ .page-roster button{font-size:13px;padding:9px}
+ .content{padding:17px 15px 26px}
+ .topbar{padding:0 15px;gap:6px}
+ .topbar .avatar{font-size:11px}
+ .topbar .sync{gap:5px;line-height:1.3}
+ .page-title{margin-bottom:16px}
+ .panel-head{gap:7px}
+ .week-label{font-size:13px}
+ .roster-panel .toolbar .row{gap:5px}
+ .roster-panel button[data-week]{font-size:22px;width:40px;padding:4px}
+ .page-roster.page-title{margin-bottom:12px;align-items:center}
+ .agenda-row{font-size:14px}
+ .availability input+span{min-height:40px}
+ .metric .metric-icon{display:none}
+ .metric small{font-size:12px}
+ .metric .value{font-size:26px}
+ .metric{min-width:0;overflow-wrap:anywhere;padding:14px}
+ .legend,.list-item,.list-item .row{min-width:0;overflow-wrap:anywhere}
+ button,select,input,textarea{min-height:44px}
+ input[type=checkbox]{min-height:0}
+ input:not([type=checkbox]),select,textarea{font-size:16px;min-width:0;max-width:100%}
+ .opening input,.limits input{font-size:14px;padding:8px 1px}
+ .opening label{font-size:11px}
+ dialog{max-height:90dvh;overscroll-behavior:contain}
+ dialog .dialog-body{padding:18px}
+ dialog .panel-head{padding:12px 18px}
+ dialog .panel-head h2{font-size:19px;flex:1;min-width:0;overflow-wrap:anywhere}
+ .form-stack,.form-row,.form-stack label,.settings-grid,.stack,.grid2{min-width:0;grid-template-columns:minmax(0,1fr)}
+ .form-stack .confirm-plan{display:flex}
+ #toast{bottom:calc(86px + env(safe-area-inset-bottom));width:max-content;pointer-events:none}
+ .auth-card .row{flex-wrap:wrap}
+ .auth-card .row button{min-width:115px}
+ .landing-nav{padding-top:calc(20px + env(safe-area-inset-top))}
+ .landing-footer{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+ .hero h1{font-size:clamp(39px,12.6vw,56px);letter-spacing:-2px}
+}
+@media(max-width:365px){
+ .content{padding-inline:10px}
+ .sidebar{padding-inline:10px}
+ .sidebar .logo{font-size:19px}
+ .sidebar .company-select{font-size:13px}
+ .nav button{font-size:10px}
+ .agenda-title h2{font-size:15px}
+ .planner-strip,.phone-roster,.roster-panel .toolbar:first-child{padding-inline:10px}
+ .panel-body,.panel-head{padding:13px 12px}
+ .panel-head h2{font-size:17px}
+ .week-strip{gap:3px}
+ .roster-panel .toolbar:first-child{gap:3px;padding-inline:6px}
+ .roster-panel .toolbar .week-label{font-size:12px}
+ .roster-panel .toolbar:first-child>.row:nth-child(2){gap:0}
+ .roster-panel .toolbar:first-child>.row:nth-child(2) button:first-child{padding-inline:3px}
+ .page-roster button{padding:8px;font-size:12px}
+}
