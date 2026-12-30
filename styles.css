@@ -238,3 +238,30 @@
  .staffing-fields{grid-template-columns:minmax(0,1fr);gap:18px}
  .staffing-footer button{width:100%}
 }
+
+.punch-card{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:18px 22px;margin-bottom:18px;background:linear-gradient(105deg,#192441,#17192c 65%);border-color:#344568}
+.punch-info,.punch-actions{display:flex;align-items:center;gap:12px;min-width:0}
+.punch-info{flex:1 1 250px;overflow-wrap:anywhere}
+.punch-icon{display:grid;place-items:center;flex:none;color:var(--cyan);background:#61ddef15;border:1px solid #61ddef33;border-radius:13px;width:44px;height:44px}
+.punch-icon svg{width:25px}
+.punch-info h2{font-size:16px;line-height:1.4}
+.punch-info .hint{margin:3px 0 0;color:#c0cce5;font-variant-numeric:tabular-nums}
+.punch-actions button{min-height:44px}
+.punch-card .primary:disabled{box-shadow:none;background:#343550;color:#bac5dc;opacity:1}
+.attendance-log ul{padding:0;margin:12px 0;list-style:none}
+.attendance-log li{border-top:1px solid var(--line);padding:15px 0;font-size:14px;overflow-wrap:anywhere}
+.attendance-log p{font-size:13px;color:var(--muted);margin:8px 0}
+.attendance-log h3{margin:18px 0;font-size:15px}
+.attendance-log .actual-time{color:var(--cyan);font-size:13px;line-height:1.6}
+.attendance-log button{min-width:44px;min-height:44px}
+@media(max-width:680px){
+ .punch-card{padding:14px;gap:10px;margin-bottom:12px}
+ .punch-info{flex-basis:100%;gap:10px}
+ .punch-icon{width:34px;height:34px;border-radius:10px}
+ .punch-icon svg{width:21px}
+ .punch-info h2{font-size:14px}
+ .punch-actions{width:100%;gap:8px}
+ .punch-actions:empty{display:none}
+ .punch-actions button{flex:1;padding:8px 6px;font-size:13px}
+ .attendance-log>.row{font-size:13px;text-align:center;gap:5px}
+}

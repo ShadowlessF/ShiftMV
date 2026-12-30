@@ -1,0 +1,57 @@
+import {test,expect} from '@playwright/test';
+import {makeDemo} from '../../core.js';
+const button=(page,name)=>page.getByRole('button',{name,exact:true});
+const now=(page,t)=>page.clock.setFixedTime(new Date('2027-01-04T'+t+':00+05:00'));
+test('staff can check in once and confirm check-out, managers see their times',async({page})=>{
+ await page.setViewportSize({width:320,height:690});
+ await now(page,'05:59');
+ await page.goto('/dashboard.html?demo=staff');
+ await expect(button(page,'Check in')).toBeDisabled();
+ await now(page,'06:00');
+ await button(page,'Roster').click();
+ await button(page,'Check in').click();
+ await expect(button(page,'Check out')).toBeVisible();
+ await page.reload();
+ await expect(page.locator('.punch-card')).toContainText('In 06:00');
+ await button(page,'Check out').click();
+ await button(page,'Cancel').click();
+ await expect(button(page,'Check out')).toBeVisible();
+ await now(page,'14:12');
+ await button(page,'Check out').click();
+ await button(page,'Confirm check-out').click();
+ await expect(page.locator('.punch-card')).toContainText('Out 14:12');
+ await expect(page.locator('.punch-card')).toContainText('8h 12m');
+ await expect(button(page,'Check in')).toHaveCount(0);
+ await button(page,'Attendance').click();
+ const dialog=page.getByRole('dialog');
+ await expect(dialog).toContainText('8h 12m on completed shifts');
+ await expect(dialog).not.toContainText('Ibrahim Zain');
+ await button(page,'Close dialog').click();
+ await page.getByRole('combobox',{name:'Demo role'}).selectOption('admin');
+ await button(page,'Attendance').click();
+ await expect(dialog.locator('li').filter({hasText:'In 06:00'})).toContainText('Aisha Ali');
+ expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+ await button(page,'Next attendance week').click();
+ await expect(dialog).toContainText('No shifts this week');
+ await button(page,'Close dialog').click();
+ await page.getByRole('combobox',{name:'Company',exact:true}).selectOption('demo-1');
+ await button(page,'Attendance').click();
+ await expect(dialog).not.toContainText('Out 14:12');
+});
+test('cloud punch submits shift and version only and reports a server rejection',async({page})=>{
+ await now(page,'07:00');
+ const db=makeDemo();
+ db.companies=db.companies.slice(0,1);
+ db.shifts=[{...db.shifts[0],day:'2027-01-04',checked_in_at:null,checked_out_at:null}];
+ await page.route('**/config.js*',r=>r.fulfill({contentType:'text/javascript',body:'window.SHIFTMV_CONFIG={supabaseUrl:"https://test.supabase.co",supabasePublishableKey:"test-key"}'}));
+ await page.route('https://test.supabase.co/rest/v1/rpc/shiftmv_ready',r=>r.fulfill({json:true}));
+ await page.route('https://esm.sh/@supabase/supabase-js@2.49.1',r=>r.fulfill({contentType:'text/javascript',body:
+  'const db='+JSON.stringify(db)+';const user={id:"person-1"};export function createClient(){return {auth:{onAuthStateChange(){},async getSession(){return {data:{session:{user}}}},async getUser(){return {data:{user}}}},async rpc(name,args){if(name==="record_attendance"){window.punchArgs=args;return {error:{message:"Shift changed. Refresh and try again"}}}return {data:0}},from(name){return {select(){return this},order(){return this},gte(){return this},limit(){return this},async range(){return {data:db[name==="leave_requests"?"leaves":name]}}}}}}'
+ }));
+ await page.goto('/dashboard.html');
+ await button(page,'Check in').click();
+ await expect(page.locator('#toast')).toContainText('Shift changed');
+ expect(await page.evaluate(()=>window.punchArgs)).toEqual({action:'in',shift_id:'demo-0-person-1-0',expected_version:1});
+ await expect(button(page,'Check in')).toBeEnabled();
+ await expect(button(page,'Check out')).toHaveCount(0);
+});

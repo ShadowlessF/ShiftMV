@@ -1,6 +1,7 @@
+import {timeCard,attendanceLog,demoPunch} from './attendance.js?v=2.6';
 import {staffingPanel,bindStaffing,readStaffCount,syncMinimum,teamSummary} from './staffing.js?v=2.5';
 import {icons,phoneRoster} from './phone.js';
-import {planWeek,assessLeave,defaultRules,availabilityFor} from './planner.js';
+import {planWeek,assessLeave,defaultRules,availabilityFor} from './planner.js?v=2.6';
 import {rosterRulesPanel,readRules,copyHours,previewBody,coveragePanel} from './roster-ui.js';
 import {defaults,today,addDays,monday,daysBetween,shiftHours,shiftOverlapsLeave,escapeHtml as e,csvCell,availableDays,checkLeave,makeDemo} from './core.js';
 import {connect,call,loadWorkspace} from './cloud.js?v=2.4';
@@ -91,11 +92,46 @@ function render(){
 }
 function title(text,sub,action=''){return '<div class="row between page-title page-'+page+'"><div><h1>'+text+'</h1><p>'+sub+'</p></div>'+action+'</div>';}
 function metric(label,value,sub,icon,highlight=false){return '<article class="panel metric '+(highlight?'metric-highlight':'')+'"><span class="metric-icon" aria-hidden="true">'+icon+'</span><small>'+label+'</small><div class="value">'+value+'</div><small>'+sub+'</small></article>';}
+let logWeek;
+function attendanceCard(){
+ tickAttendance.last=timeCard(shifts(),uid,manager(),demo);
+ return '<div id="attendance-slot">'+tickAttendance.last+'</div>';
+}
+function openAttendance(first){
+ logWeek=first;
+ const heading=manager()?'Team attendance':'My attendance';
+ const body=attendanceLog(shifts(),logWeek,person,manager());
+ if(modal.open){modal.querySelector('.dialog-body').innerHTML=body;modal.scrollTop=0;}
+ else show(heading,body);
+}
+async function punch(id,action,version,form){
+ const s=shifts().find(row=>row.id===id&&row.user_id===uid);
+ if(!s||s.version!==version)throw Error('Shift changed. Refresh and try again.');
+ if(action==='out'&&!form){
+  show('Check out now?','<form class="form-stack" id="checkout-form" data-id="'+e(id)+'" data-version="'+version+'"><p>End your attendance for '+e(s.label)+'? You can only check in once per shift.</p><div class="form-actions"><button type="button" data-action="close">Cancel</button><button class="primary" type="submit">Confirm check-out</button></div></form>');
+  return;
+ }
+ await mutation('record_attendance',{shift_id:id,action,expected_version:version},()=>{
+  const saved=JSON.parse(localStorage.getItem(key)||'null');
+  if(saved&&JSON.stringify(saved)!==JSON.stringify(db))throw Error('Demo data changed. Refresh before checking attendance.');
+  demoPunch(shifts(),uid,s,action);
+ },form);
+}
+// Re-evaluate time boundaries while the page is open, without refreshing the whole roster.
+function tickAttendance(){
+ const slot=$('#attendance-slot');
+ if(!slot||document.hidden||modal.open||busy||!db)return;
+ const html=timeCard(shifts(),uid,manager(),demo);
+ if(html!==tickAttendance.last){slot.innerHTML=html;tickAttendance.last=html;}
+}
+setInterval(tickAttendance,5000);
+document.addEventListener('visibilitychange',tickAttendance);
 function overview(){
  const ws=shifts().filter(s=>s.day>=week&&s.day<=addDays(week,6)),pending=ownLeaves().filter(l=>l.status==='pending'),me=member(),settings=company().settings;
  const hours=ws.reduce((a,s)=>a+shiftHours(s),0),onToday=shifts().filter(s=>s.day===today()).length;
  const days=Array.from({length:7},(_,i)=>addDays(week,i)),totals=days.map(d=>ws.filter(s=>s.day===d).reduce((a,s)=>a+shiftHours(s),0)),max=Math.max(1,...totals);
  return title('Your team, in rhythm.',e(fmtDay(today(),{weekday:'long',day:'numeric',month:'long',year:'numeric'})),manager()?'<button class="primary" data-action="new-shift">＋ Add a shift</button>':'<button class="primary" data-action="request-leave">＋ Request leave</button>')+
+ attendanceCard()+
  '<section class="welcome"><div class="welcome-text"><div class="eyebrow">'+(manager()?'Your company at a glance':'Your personal workspace')+'</div><h2>Hello, '+e(me.full_name.split(' ')[0])+'. Let’s make it a good day.</h2><p>'+ (pending.length?'You have '+pending.length+' '+(manager()?'leave requests to review.':'leave requests awaiting a decision.'):'Your workspace is up to date. Here’s what’s happening with your team.')+'</p></div><div class="orbit" aria-hidden="true"></div><div class="orbit two" aria-hidden="true"></div><div class="floating-card" aria-hidden="true"><small>This week’s rhythm</small><strong>'+hours+' <span class="accent">hrs</span></strong><small>Across '+ws.length+' assignments</small></div></section>'+
  '<div class="metrics">'+metric(manager()?'Team members':'Annual days available',manager()?team().length:availableDays(ownLeaves(),uid,'annual',today().slice(0,4),settings),manager()?'Active in this company':'This calendar year','♧')+metric('Scheduled hours',hours+'<span style="font-size:16px;color:var(--muted)"> h</span>',fmtDay(week)+' – '+fmtDay(addDays(week,6)),'◷')+metric('Shifts today',onToday,'Maldives local time','▦')+metric('Pending leave',pending.length,manager()?'Awaiting a decision':'We’ll show the decision here','↗',true)+'</div>'+
  '<div class="grid2"><section class="panel"><div class="panel-head row between"><div><h2>This week’s rhythm</h2><small>Scheduled hours by day</small></div><button class="ghost" data-page="roster">View roster ↗</button></div><div class="panel-body"><div class="bar-chart">'+days.map((d,i)=>'<div class="bar-group"><small>'+totals[i]+'h</small><div class="bar" style="height:'+Math.max(3,totals[i]/max*100)+'px;animation-delay:'+i*.05+'s"></div><small>'+dayName(d)+'</small></div>').join('')+'</div></div></section><section class="panel"><div class="panel-head row between"><h2>Leave requests</h2><span class="tag">'+pending.length+' pending</span></div><div class="panel-body">'+(pending.slice(0,3).map(l=>'<div class="list-item"><div class="row"><span class="avatar pink">'+e(initials(person(l.user_id)))+'</span><div class="person-info"><p>'+e(person(l.user_id))+'</p><small>'+e(l.kind)+' · '+fmtDay(l.starts_on)+' – '+fmtDay(l.ends_on)+'</small></div><button class="ghost spacer" data-page="leave" aria-label="View leave request">↗</button></div></div>').join('')||'<div class="empty"><h3>All caught up.</h3><p>No pending requests.</p></div>')+'</div></section></div>'+
@@ -136,6 +172,7 @@ async function savePlan(form){
 function roster(){
  const days=Array.from({length:7},(_,i)=>addDays(week,i)),ws=shifts().filter(s=>days.includes(s.day));
  return title('Roster',manager()?'Generate a draft from opening hours or assign shifts by hand.':'Your shifts and approved time off.',manager()?'<div class="row wrap"><button data-action="new-shift">＋ Add shift</button><button class="primary" data-action="preview-roster">Auto-roster</button></div>':'<button class="primary phone-leave" data-action="request-leave">Request leave</button>')+
+ attendanceCard()+
  (manager()?'<div class="panel planner-strip row between wrap"><div><strong>Auto-rostering</strong><p class="hint">'+(company().settings.autoRoster?'Company hours and staffing saved':'Default hours 06:00–22:00 daily · 1 person at a time')+' · '+team().filter(m=>availabilityFor(m,company().settings.autoRoster||defaultRules()).some(Boolean)).length+' included</p></div><button data-action="roster-settings">Opening hours & staffing</button></div>':'')+
  '<div class="panel roster-panel"><div class="toolbar"><div class="row"><button data-week="-1" aria-label="Previous week">‹</button><span class="week-label">'+fmtDay(week)+' – '+fmtDay(addDays(week,6))+'</span><button data-week="1" aria-label="Next week">›</button></div><div class="row"><button data-action="this-week">Today</button><button data-action="export" aria-label="Export CSV"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 16v5h16v-5"/></svg><span> Export CSV</span></button></div></div>'+
  phoneRoster({days,index:dayIndex,team:team(),shifts:shifts(),leaves:ownLeaves(),manager:manager(),fmtDay,today:today(),weeklyHours:company().settings.weeklyHours})+
@@ -168,6 +205,7 @@ function settingsPage(){
 function patternFields(p){return '<div class="pattern"><label>Pattern name<input class="pattern-name" value="'+e(p.name)+'" maxlength="60" required></label><label>Starts<input class="pattern-start" type="time" value="'+e(p.start)+'" required></label><label>Ends<input class="pattern-end" type="time" value="'+e(p.end)+'" required></label><button type="button" data-action="remove-pattern" aria-label="Remove pattern">✕</button></div>';}
 function shiftDialog(userId,day){
  const s=scoped('shifts').find(s=>s.user_id===userId&&s.day===day),patterns=company().settings.shiftPatterns;
+ if(s?.checked_in_at){openAttendance(monday(s.day));return;}
  show(s?'Edit shift':'Add a shift','<form id="shift-form" class="form-stack"><label>Team member<select name="user" '+(userId?'disabled':'')+'>'+team().map(m=>'<option value="'+e(m.user_id)+'" '+(m.user_id===userId?'selected':'')+'>'+e(m.full_name)+'</option>').join('')+'</select></label><label>Date<input name="day" type="date" value="'+(day||today())+'" '+(day&&userId?'readonly':'')+' required></label><label>Use a pattern<select id="shift-pattern"><option value="">Custom shift</option>'+patterns.map((p,i)=>'<option value="'+i+'">'+e(p.name)+' · '+p.start+'–'+p.end+'</option>').join('')+'</select></label><label>Shift name<input name="label" value="'+e(s?.label||patterns[0].name)+'" required maxlength="60"></label><div class="form-row"><label>Start time<input name="start" type="time" required value="'+time(s?.start_time||patterns[0].start)+'"></label><label>End time<input name="end" type="time" required value="'+time(s?.end_time||patterns[0].end)+'"></label></div><p class="hint">An end time before the start means an overnight shift. Approved leave and overlapping shifts are blocked.</p><input name="version" type="hidden" value="'+(s?.version||0)+'"><div class="form-actions">'+(s?'<button type="button" class="danger" data-delete-shift="'+e(s.id)+'" data-version="'+s.version+'">Remove shift</button>':'')+'<button type="submit" class="primary">Save shift</button></div><p class="error-text" role="alert"></p></form>');
 }
 function requestLeave(){show('A little time for you.','<form id="leave-form" class="form-stack"><label>Leave type<select name="kind"><option value="annual">Annual leave</option><option value="sick">Sick leave</option><option value="unpaid">Unpaid leave</option><option value="other">Other leave</option></select></label><div class="form-row"><label>First day<input type="date" name="first" required min="'+today()+'" value="'+today()+'"></label><label>Last day<input type="date" name="last" required min="'+today()+'" value="'+today()+'"></label></div><label>Reason (optional)<textarea name="reason" maxlength="1000" placeholder="Share what your admin needs to know."></textarea></label><p class="hint">Dates count as calendar days. Pending requests reserve your balance. You can cancel while the request is pending.</p><button type="submit" class="primary">Submit request</button><p class="error-text" role="alert"></p></form>');}
@@ -198,6 +236,8 @@ document.addEventListener('change',event=>{
 document.addEventListener('click',async event=>{
  const b=event.target.closest('button');if(!b)return;
  try{
+ if(b.dataset.punch){if(!busy)await punch(b.dataset.id,b.dataset.punch,Number(b.dataset.version));return;}
+ if(b.dataset.logWeek){openAttendance(addDays(logWeek,7*Number(b.dataset.logWeek)));return;}
  if(b.dataset.planMode){previewRoster(b.dataset.planMode==='rebuild');return;}
  if(b.dataset.demo){startDemo(b.dataset.demo);return;}
  if(b.dataset.auth){authMode=b.dataset.auth;auth();return;}
@@ -232,8 +272,9 @@ document.addEventListener('click',async event=>{
  if(b.dataset.cancelLeave){const id=b.dataset.cancelLeave;show('Cancel your request?','<p>Your reserved leave days will become available again.</p><div class="form-actions"><button data-action="close">Keep request</button><button class="danger" data-confirm-cancel="'+e(id)+'">Cancel request</button></div>');return;}
  if(b.dataset.confirmCancel){await mutation('cancel_leave',{request_id:b.dataset.confirmCancel},()=>{const l=db.leaves.find(l=>l.id===b.dataset.confirmCancel);if(l.status!=='pending'||l.user_id!==uid)throw Error('Only your pending requests can be cancelled.');l.status='cancelled';});return;}
  if(b.dataset.revoke){const id=b.dataset.revoke;await mutation('revoke_invitation',{invitation_id:id},()=>{db.invitations=db.invitations.filter(i=>i.id!==id);});return;}
- if(b.dataset.deleteShift){const id=b.dataset.deleteShift;await mutation('delete_shift',{shift_id:id,expected_version:Number(b.dataset.version)},()=>{db.shifts=db.shifts.filter(s=>s.id!==id);});return;}
+ if(b.dataset.deleteShift){const id=b.dataset.deleteShift;await mutation('delete_shift',{shift_id:id,expected_version:Number(b.dataset.version)},()=>{if(shifts().some(s=>s.id===id&&s.checked_in_at))throw Error('Shifts with recorded attendance cannot be removed.');db.shifts=db.shifts.filter(s=>s.id!==id);});return;}
  switch(b.dataset.action){
+ case 'attendance':openAttendance(page==='roster'?week:monday());break;
  case 'close':close();break;
  case 'signout':await signOut();break;
  case 'refresh':if(demo){try{const saved=JSON.parse(localStorage.getItem(key));if(saved)db=saved;}catch{throw Error('Could not read this browser’s demo data.');}}else await refresh();render();notify(demo?'Demo data refreshed':'Workspace refreshed');break;
@@ -256,6 +297,7 @@ document.addEventListener('submit',async event=>{
  const f=event.target;if(!(f instanceof HTMLFormElement))return;event.preventDefault();
  const values=Object.fromEntries(new FormData(f));const v=values;
  try{
+ if(f.id==='checkout-form'){await punch(f.dataset.id,'out',Number(f.dataset.version),f);return;}
  if(f.id==='apply-plan'){await savePlan(f);return;}
  if(f.id==='auth-form'){
   if(!client)return;
@@ -286,6 +328,7 @@ document.addEventListener('submit',async event=>{
    const startMs=new Date(day+'T'+start+':00Z').getTime(),endMs=startMs+shiftHours(draft)*3600000;
    if(scoped('shifts').some(s=>{if(s.user_id!==user||s.day===day)return false;const a=new Date(s.day+'T'+time(s.start_time)+':00Z').getTime();return a<endMs&&a+shiftHours(s)*3600000>startMs;}))throw Error('This overlaps another shift.');
    const old=db.shifts.find(s=>s.company_id===cid&&s.user_id===user&&s.day===day);
+   if(old?.checked_in_at)throw Error('Shifts with recorded attendance cannot be edited.');
    if(old){if(old.version!==Number(v.version))throw Error('Shift changed. Refresh first.');Object.assign(old,draft,{version:old.version+1});}
    else db.shifts.push({...draft,id:crypto.randomUUID()});
    noteActivity('Roster assignment saved');
@@ -301,6 +344,7 @@ document.addEventListener('submit',async event=>{
    if(l.status!=='pending')throw Error('This request was already processed.');
    if(l.user_id===uid)throw Error('Another company admin must review your request.');
    l.status=v.decision;l.decision_note=v.note.trim();l.reviewed_by=uid;l.reviewed_at=new Date().toISOString();
+   if(v.decision==='approved'&&scoped('shifts').some(s=>s.checked_in_at&&s.user_id===l.user_id&&shiftOverlapsLeave(s,l)))throw Error('Leave overlaps a shift with recorded attendance.');
    if(v.decision==='approved')db.shifts=db.shifts.filter(s=>!(s.company_id===cid&&s.user_id===l.user_id&&shiftOverlapsLeave(s,l)));
    noteActivity('Leave request '+v.decision);
   },f);return;

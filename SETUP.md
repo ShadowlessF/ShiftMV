@@ -9,7 +9,7 @@ Open dashboard.html?demo=admin or dashboard.html?demo=staff through a web server
 ## Connect a new Supabase project
 
 1. Create a Supabase project in your own account at https://supabase.com/dashboard. Choose the region appropriate to your organisation. Review the provider's current plan before creating resources. Keep the database password private.
-2. Open the project's SQL Editor. Run the missing files in supabase/migrations in order (001_workspaces.sql, 002_auto_roster.sql, 003_readiness.sql). Only run each migration once. The last step enables a public yes/no check for the six protected tables and auto-roster function. The sign-in page waits for this check to pass before accepting credentials.
+2. Open the project's SQL Editor. Run the missing files in supabase/migrations in order (001_workspaces.sql, 002_auto_roster.sql, 003_readiness.sql, 004_attendance.sql). Only run each migration once. Migration 003 enables a public yes/no check for the six protected tables and auto-roster function. The sign-in page waits for this check to pass before accepting credentials.
 3. In Authentication settings, enable email/password sign-in and require email confirmation. Add your deployed URL as the Site URL and allow the exact dashboard redirect URL, e.g. https://shadowlessf.github.io/ShiftMV/dashboard.html. Configure your email delivery provider for real staff usage.
 4. Copy the project URL and public publishable key from the project API settings. Put them in config.js:
    window.SHIFTMV_CONFIG = {
@@ -54,7 +54,7 @@ Run locally with Node 22 and Python 3:
     npx playwright install chromium
     npm run test:ui
 
-For database tests use a disposable PostgreSQL 16 database only. Run tests/database-bootstrap.sql, all numbered migrations in order, then tests/database.sql. Never run the test bootstrap or test fixtures against production.
+For database tests use a disposable PostgreSQL 16 database only. Run tests/database-bootstrap.sql, all numbered migrations in order, then tests/database.sql and tests/attendance.sql. Never run the test bootstrap or test fixtures against production.
 
 ## Documentation
 
@@ -69,3 +69,12 @@ Open Roster → Opening hours & staffing. Set open days, opening and closing tim
 Choose a week, open Auto-roster, then review Fill gaps or Rebuild week. The latter lists removals and requires explicit confirmation. Past dates are protected. Opening periods belong to the date they begin. Overnight shifts count toward the week they start in, and the preview only creates shifts starting within the chosen week. The planner evenly divides uncovered periods within shift limits and favours people with fewer hours. It may leave gaps even if a different arrangement could cover them. Check gaps, actual job roles, breaks and rest requirements before applying. Automatic limits guide proposed shifts and do not prevent manual edits.
 
 On a pending request, Check cover compares minimum staffing with the scheduled team before and after removing the applicant's conflicting shifts. It simulates eligible cover while preserving other assignments. Figures include any existing gaps in the affected opening periods. Suggestions are provisional and exclude approved absences. Manually review work outside opening hours, required qualifications and other pending leave. Approval removes conflicting shifts. Use Fill gaps to review assignments after approval.
+
+
+## Shift attendance
+
+For existing company databases through 003, run only supabase/migrations/004_attendance.sql once in the Supabase SQL Editor. Refresh the dashboard after installation. This adds two nullable timestamps to shifts using the existing read policies. No historical times are inferred.
+
+On Overview or Roster, check in from your scheduled start until the end of your shift (Maldives time). Check out once, including after midnight or after the scheduled end. Close a previous open shift before starting another at that company. The server timestamps both actions and checks active membership, shift ownership and version. Demo mode uses browser time and local storage.
+
+Attendance shows actual times for the selected week by shift start date. Completed hours measure elapsed time without break deductions. Staff see their own shifts and managers see their company. Recorded shifts are locked against edits, deletion and replacement. Leave approval that would remove an attended shift is blocked. There is no automatic check-out or manual correction workflow.
