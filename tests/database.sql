@@ -81,3 +81,21 @@ select test.assert((select count(*)=0 from public.companies),'Suspended user los
 select test.denied(format('select public.submit_leave(%L,%L,%L,%L,%L)','a0000000-0000-0000-0000-000000000001','annual',:'firstday',:'lastday','Suspended'),'membership required');
 reset role;
 select 'All company isolation and workflow checks passed' as result;
+
+-- Applying stale/invalid drafts must never partially replace a week.
+set role authenticated;
+select date_trunc('week',now()+interval '3 years')::date as mon \gset
+\set company 'a0000000-0000-0000-0000-000000000001'
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+select test.denied(format('select public.apply_roster(%L,%L,1,%L,%L,%L)',:'company',:'mon','{}','{}','[]'),'admin access required');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
+select jsonb_build_array(jsonb_build_object('company_id',:'company','user_id','00000000-0000-0000-0000-000000000002','day',:'mon','start_time','08:00','end_time','16:00','label','Day')) as draft \gset
+select public.apply_roster(:'company',:'mon',1,'{}','{}',:'draft');
+select test.assert((select count(*)=1 from public.shifts where day=:'mon'),'One shift saved');
+select test.denied(format('select public.apply_roster(%L,%L,1,%L,%L,%L)',:'company',:'mon','{}','{}',:'draft'),'Roster changed');
+select jsonb_object_agg(id::text,version) as snapshot,array_agg(id) as remove from public.shifts where day=:'mon' \gset
+select test.denied(format('select public.apply_roster(%L,%L,1,%L,%L,%L)',:'company',:'mon',:'snapshot',:'remove',:'draft'::jsonb||:'draft'::jsonb),'changed elsewhere');
+select test.assert((select id=any(:'remove'::uuid[]) from public.shifts where day=:'mon'),'Failed rebuild preserves original shift');
+select public.apply_roster(:'company',:'mon',1,:'snapshot',:'remove',jsonb_set(:'draft','{0,start_time}','"09:00"'));
+select test.assert((select start_time='09:00' from public.shifts where day=:'mon'),'Rebuild saved');
+reset role;
