@@ -2,7 +2,7 @@ import {icons,phoneRoster} from './phone.js';
 import {planWeek,assessLeave,defaultRules,availabilityFor} from './planner.js';
 import {rosterRulesPanel,readRules,copyHours,previewBody,coveragePanel} from './roster-ui.js';
 import {defaults,today,addDays,monday,daysBetween,shiftHours,shiftOverlapsLeave,escapeHtml as e,csvCell,availableDays,checkLeave,makeDemo} from './core.js';
-import {connect,call,loadWorkspace} from './cloud.js';
+import {connect,call,loadWorkspace} from './cloud.js?v=2.4';
 const $=s=>document.querySelector(s), root=$('#root'), modal=$('#modal');
 let client=null,db=null,demo=false,uid=null,cid=null,page='overview',week=monday(),authMode='login',busy=false,loadedAt=null,loadError='',recovering=false,generation=0,refreshing=false;
 const key='shiftmv-workspaces-demo-v1';
@@ -62,10 +62,11 @@ function startDemo(role='admin'){
  uid=role==='staff'?'person-1':'person-0';cid=db.companies.find(c=>db.members.some(m=>m.company_id===c.id&&m.user_id===uid&&m.active))?.id;
  page=location.hash==='#roster'?'roster':'overview';render();
 }
+let connectionNotice='';
 function auth(){
  root.innerHTML='<div class="auth-layout"><section class="auth-story">'+logo()+'<div class="eyebrow">Your team, in sync</div><h1>A better rhythm<br>for <span>every day.</span></h1><p>One place for your people, their shifts, and the time they need away.</p><div class="orbit-art" aria-hidden="true">'+Array.from({length:9},()=>'<i></i>').join('')+'</div></section><section class="auth-main"><div class="auth-card"><div class="phone-logo">'+logo()+'</div>'+
  '<div class="eyebrow" style="margin-bottom:15px">Welcome to ShiftMV</div><h2>'+({login:'Your work starts here.',signup:'Make yourself at home.',reset:'Reset your password.',password:'Choose a new password.'}[authMode])+'</h2><p>One personal account. Access only the companies you belong to.</p>'+
- (!client?'<div class="notice info">Cloud connection is not set up yet. Explore the working demo below; real account creation and cloud saving will become available after setup.</div>':'')+
+ (!client?'<div class="notice info" role="status">'+e(connectionNotice||'Cloud connection is not set up yet. Explore the demo below.')+(connectionNotice?' <a href="dashboard.html">Try again</a>':'')+'</div>':'')+
  (!['password','reset'].includes(authMode)?'<div class="tabs"><button data-auth="login" class="'+(authMode==='login'?'active':'')+'">Sign in</button><button data-auth="signup" class="'+(authMode==='signup'?'active':'')+'">Create account</button></div>':'<div style="height:24px"></div>')+
  '<form id="auth-form" class="form-stack">'+(authMode!=='password'?'<label>Email address<input name="email" type="email" autocomplete="email" required placeholder="you@company.com" '+(!client?'disabled':'')+'></label>':'')+
  (authMode!=='reset'?'<label>Password<input name="password" type="password" minlength="12" autocomplete="'+(authMode==='login'?'current-password':'new-password')+'" required '+(!client?'disabled':'')+'></label>':'')+
@@ -179,7 +180,7 @@ function exportRoster(){
  const rows=[['Company','Employee','Department','Date','Shift','Start (Maldives)','End (Maldives)','Hours'],...shifts().filter(s=>s.day>=week&&s.day<=addDays(week,6)).map(s=>[company().name,person(s.user_id),scoped('members').find(m=>m.user_id===s.user_id)?.department,s.day,s.label,time(s.start_time),time(s.end_time),shiftHours(s)])];
  const url=URL.createObjectURL(new Blob([rows.map(r=>r.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='ShiftMV-'+week+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-async function signOut(){if(demo&&!client)client=await connect();if(!demo&&client){const {error}=await client.auth.signOut();if(error)throw error;}generation++;db=null;demo=false;uid=null;cid=null;authMode='login';loadError='';close();history.replaceState(null,'',location.pathname);auth();}
+async function signOut(){if(demo){location.replace('dashboard.html');return;}if(!demo&&client){const {error}=await client.auth.signOut();if(error)throw error;}generation++;db=null;demo=false;uid=null;cid=null;authMode='login';loadError='';close();history.replaceState(null,'',location.pathname);auth();}
 document.addEventListener('change',event=>{
  const el=event.target;
  if(el.id==='company-switch'){cid=el.value;jumpToToday();page='overview';render();window.scrollTo(0,0);}
@@ -334,7 +335,11 @@ async function boot(){
   });
   const {data:{session},error}=await client.auth.getSession();if(error)throw error;
   if(session&&!recovering){await call('accept_invitations');await refresh();render();}else if(!recovering)auth();
- }catch(error){auth();notify('Could not open cloud workspace: '+error.message);}
+ }catch(error){
+  if(!client)connectionNotice=error.code==='SETUP_PENDING'?error.message:'We couldn’t connect to ShiftMV. Check your connection and try again.';
+  auth();
+  if(client)notify('Could not open cloud workspace: '+error.message);
+ }
 }
 setInterval(async()=>{
  if(demo||!db||!client||busy||refreshing||modal.open||page==='settings'||document.hidden)return;

@@ -34,6 +34,7 @@ insert into public.members(company_id,user_id,role,full_name) values
 select (date_trunc('year',now())+interval '1 year 10 days')::date as firstday \gset
 select (date_trunc('year',now())+interval '1 year 12 days')::date as lastday \gset
 set role anon;
+select test.assert(public.shiftmv_ready(),'Anonymous startup check sees a protected workspace');
 select test.denied('select * from public.companies','permission denied');
 select test.denied($$select public.create_company('Forbidden','Anonymous','Other')$$,'permission denied');
 reset role;

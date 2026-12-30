@@ -43,6 +43,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f tests/database-bootstrap.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/001_workspaces.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/002_auto_roster.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/003_readiness.sql
           psql -v ON_ERROR_STOP=1 -f tests/database.sql
       - run: npx playwright install --with-deps chromium
       - name: Desktop and mobile browser checks
