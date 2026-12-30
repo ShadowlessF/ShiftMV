@@ -25,7 +25,13 @@ export async function loadWorkspace(){
  if(error)throw error;
  if(!user)throw Error('Please sign in again.');
  const queries=[['companies',client.from('companies').select('*').order('id')],['members',client.from('members').select('*').order('company_id').order('user_id')],['shifts',client.from('shifts').select('*').order('day').order('id').gte('day',new Date(new Date().getFullYear()-1,0,1).toISOString().slice(0,10))],['leaves',client.from('leave_requests').select('*').order('created_at',{ascending:false}).order('id')],['invitations',client.from('invitations').select('*').order('id')],['activity',client.from('activity').select('*').order('created_at',{ascending:false}).limit(50)]];
- const result={user};
+ const result={user,subscriptionAccess:'unavailable'};
+ // Older installations remain usable before the reporting migration is applied.
+ try{
+  const permission=await client.rpc('can_view_subscriptions');
+  if(permission.error?.code==='PGRST202')result.subscriptionAccess='missing';
+  else if(!permission.error)result.subscriptionAccess=permission.data===true?'allowed':'denied';
+ }catch{ /* Reporting is optional. Fail closed. */ }
  // Paginate business data; Supabase's default 1000-row limit must not silently truncate a roster.
  for(const [name,query] of queries){
   let rows=[],from=0;

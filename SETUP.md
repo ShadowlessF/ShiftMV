@@ -9,7 +9,7 @@ Open dashboard.html?demo=admin or dashboard.html?demo=staff through a web server
 ## Connect a new Supabase project
 
 1. Create a Supabase project in your own account at https://supabase.com/dashboard. Choose the region appropriate to your organisation. Review the provider's current plan before creating resources. Keep the database password private.
-2. Open the project's SQL Editor. Run the missing files in supabase/migrations in order (001_workspaces.sql, 002_auto_roster.sql, 003_readiness.sql, 004_attendance.sql). Only run each migration once. Migration 003 enables a public yes/no check for the six protected tables and auto-roster function. The sign-in page waits for this check to pass before accepting credentials.
+2. Open the project's SQL Editor. Run the missing core files in supabase/migrations in order (001_workspaces.sql, 002_auto_roster.sql, 003_readiness.sql, 004_attendance.sql). Only run each migration once. Migration 003 enables a public yes/no check for the six protected tables and auto-roster function. The sign-in page waits for this check to pass before accepting credentials.
 3. In Authentication settings, enable email/password sign-in and require email confirmation. Add your deployed URL as the Site URL and allow the exact dashboard redirect URL, e.g. https://shadowlessf.github.io/ShiftMV/dashboard.html. Configure your email delivery provider for real staff usage.
 4. Copy the project URL and public publishable key from the project API settings. Put them in config.js:
    window.SHIFTMV_CONFIG = {
@@ -54,7 +54,7 @@ Run locally with Node 22 and Python 3:
     npx playwright install chromium
     npm run test:ui
 
-For database tests use a disposable PostgreSQL 16 database only. Run tests/database-bootstrap.sql, all numbered migrations in order, then tests/database.sql and tests/attendance.sql. Never run the test bootstrap or test fixtures against production.
+For database tests use a disposable PostgreSQL 16 database only. Run tests/database-bootstrap.sql, migrations 001–004, tests/database.sql and tests/attendance.sql. Then follow the subscription test steps in the workspace checks workflow. Never run the test bootstrap or test fixtures against production.
 
 ## Documentation
 
@@ -78,3 +78,10 @@ For existing company databases through 003, run only supabase/migrations/004_att
 On Overview or Roster, check in from your scheduled start until the end of your shift (Maldives time). Check out once, including after midnight or after the scheduled end. Close a previous open shift before starting another at that company. The server timestamps both actions and checks active membership, shift ownership and version. Demo mode uses browser time and local storage.
 
 Attendance shows actual times for the selected week by shift start date. Completed hours measure elapsed time without break deductions. Staff see their own shifts and managers see their company. Recorded shifts are locked against edits, deletion and replacement. Leave approval that would remove an attended shift is blocked. There is no automatic check-out or manual correction workflow.
+
+
+## Platform subscription reporting (optional)
+
+Use dashboard.html?subscriptions=setup with the verified ShiftMV account of the platform operator. Confirm the displayed email, review the generated SQL, and run it once in the project's Supabase SQL Editor. This installs migration 005 and grants a single reader permission by verified account ID. Use Check access to reload. Running the bare migration leaves the reader unassigned. A project administrator can revoke access by removing the reader row in the Table Editor. Company membership and account metadata do not grant access.
+
+Open Subscriptions from Overview or the first-company screen. The report lists registered companies, ID, plan, status and expiry date. It grants no membership or access to company records. The project operator can enter existing subscription records in the Supabase Table Editor under shiftmv_subscriptions. Use the company ID shown in the report, plan name, status (trial, active, past_due, cancelled or expired) and optional expires_on date. Active and trial plans expire after the stated date in Maldives time. No record means Unrecorded. This manual register does not process payments, modify company access or sync with a billing provider.
