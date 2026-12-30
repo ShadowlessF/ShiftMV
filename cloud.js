@@ -3,6 +3,14 @@ export async function connect(){
  const c=window.SHIFTMV_CONFIG||{};
  if(!c.supabaseUrl||!c.supabasePublishableKey)return null;
  if(!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(c.supabaseUrl))throw Error('Check the Supabase project URL in config.js.');
+ // The anonymous readiness check returns a boolean only, never company data.
+ const status=await fetch(new URL('/rest/v1/rpc/shiftmv_ready',c.supabaseUrl),{
+  headers:{apikey:c.supabasePublishableKey},cache:'no-store',signal:AbortSignal.timeout(10000)
+ });
+ if(status.status===404 || (status.ok && await status.json()!==true)){
+  throw Object.assign(Error('Cloud setup is in progress. Sign-in and registration will open when the company database is ready. You can try the demo below.'),{code:'SETUP_PENDING'});
+ }
+ if(!status.ok)throw Error('Cloud connection unavailable.');
  const {createClient}=await import('https://esm.sh/@supabase/supabase-js@2.49.1');
  client=createClient(c.supabaseUrl,c.supabasePublishableKey);
  return client;

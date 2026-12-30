@@ -77,6 +77,7 @@ test('company settings stay isolated and survive reload',async({page})=>{
  await expect(page.getByLabel('Annual allowance (days)')).toHaveValue('35');
 });
 test('unconfigured cloud cannot accept credentials or imply cloud saving',async({page})=>{
+ await page.route('**/config.js*',route=>route.fulfill({contentType:'text/javascript',body:'window.SHIFTMV_CONFIG={supabaseUrl:"",supabasePublishableKey:""};'}));
  await page.goto('/dashboard.html');
  await expect(page.getByText('Cloud connection is not set up yet.',{exact:false})).toBeVisible();
  await expect(page.getByRole('button',{name:'Sign in →'})).toBeDisabled();

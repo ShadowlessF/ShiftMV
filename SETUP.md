@@ -9,7 +9,7 @@ Open dashboard.html?demo=admin or dashboard.html?demo=staff through a web server
 ## Connect a new Supabase project
 
 1. Create a Supabase project in your own account at https://supabase.com/dashboard. Choose the region appropriate to your organisation. Review the provider's current plan before creating resources. Keep the database password private.
-2. Open the project's SQL Editor. In a new project run supabase/migrations/001_workspaces.sql, then supabase/migrations/002_auto_roster.sql. For an existing 001 installation run only 002. This creates the tables, row-level access policies and database functions.
+2. Open the project's SQL Editor. Run the missing files in supabase/migrations in order (001_workspaces.sql, 002_auto_roster.sql, 003_readiness.sql). Only run each migration once. The last step enables a public yes/no check for the six protected tables and auto-roster function. The sign-in page waits for this check to pass before accepting credentials.
 3. In Authentication settings, enable email/password sign-in and require email confirmation. Add your deployed URL as the Site URL and allow the exact dashboard redirect URL, e.g. https://shadowlessf.github.io/ShiftMV/dashboard.html. Configure your email delivery provider for real staff usage.
 4. Copy the project URL and public publishable key from the project API settings. Put them in config.js:
    window.SHIFTMV_CONFIG = {
@@ -54,7 +54,7 @@ Run locally with Node 22 and Python 3:
     npx playwright install chromium
     npm run test:ui
 
-For database tests use a disposable PostgreSQL 16 database only. Run tests/database-bootstrap.sql, both numbered migrations in order, then tests/database.sql. Never run the test bootstrap or test fixtures against production.
+For database tests use a disposable PostgreSQL 16 database only. Run tests/database-bootstrap.sql, all numbered migrations in order, then tests/database.sql. Never run the test bootstrap or test fixtures against production.
 
 ## Documentation
 
