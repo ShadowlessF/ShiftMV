@@ -1,3 +1,5 @@
+import {planWeek,assessLeave,defaultRules,availabilityFor} from './planner.js';
+import {rosterRulesPanel,readRules,copyHours,previewBody,coveragePanel} from './roster-ui.js';
 import {defaults,today,addDays,monday,daysBetween,shiftHours,shiftOverlapsLeave,escapeHtml as e,csvCell,availableDays,checkLeave,makeDemo} from './core.js';
 import {connect,call,loadWorkspace} from './cloud.js';
 const $=s=>document.querySelector(s), root=$('#root'), modal=$('#modal');
@@ -44,7 +46,7 @@ async function refresh(){
  if(demo)return;
  const token=generation;
  const fresh=await loadWorkspace();
- if(token!==generation)return;
+ if(token!==generation||(!busy&&refreshing&&modal.open))return;
  db=fresh;uid=fresh.user.id;loadedAt=new Date();loadError='';
  const allowed=db.members.filter(m=>m.user_id===uid&&m.active).map(m=>m.company_id);
  db.companies=db.companies.filter(c=>allowed.includes(c.id));
@@ -94,9 +96,42 @@ function overview(){
  '<div class="grid2"><section class="panel"><div class="panel-head row between"><div><h2>This week’s rhythm</h2><small>Scheduled hours by day</small></div><button class="ghost" data-page="roster">View roster ↗</button></div><div class="panel-body"><div class="bar-chart">'+days.map((d,i)=>'<div class="bar-group"><small>'+totals[i]+'h</small><div class="bar" style="height:'+Math.max(3,totals[i]/max*100)+'px;animation-delay:'+i*.05+'s"></div><small>'+dayName(d)+'</small></div>').join('')+'</div></div></section><section class="panel"><div class="panel-head row between"><h2>Leave requests</h2><span class="tag">'+pending.length+' pending</span></div><div class="panel-body">'+(pending.slice(0,3).map(l=>'<div class="list-item"><div class="row"><span class="avatar pink">'+e(initials(person(l.user_id)))+'</span><div class="person-info"><p>'+e(person(l.user_id))+'</p><small>'+e(l.kind)+' · '+fmtDay(l.starts_on)+' – '+fmtDay(l.ends_on)+'</small></div><button class="ghost spacer" data-page="leave" aria-label="View leave request">↗</button></div></div>').join('')||'<div class="empty"><h3>All caught up.</h3><p>No pending requests.</p></div>')+'</div></section></div>'+
  '<div class="grid2" style="margin-top:22px"><section class="panel"><div class="panel-head row between"><h2>'+(manager()?'Today’s team':'Your next shifts')+'</h2><span class="tag"><i class="dot"></i> '+(demo?'Sample schedule':'Scheduled')+'</span></div><div class="panel-body">'+(shifts().filter(s=>manager()?s.day===today():s.day>=today()).sort((a,b)=>(a.day+a.start_time).localeCompare(b.day+b.start_time)).slice(0,5).map(s=>'<div class="list-item row between"><div class="row"><span class="avatar cyan">'+e(initials(person(s.user_id)))+'</span><div class="person-info"><p>'+e(person(s.user_id))+'</p><small>'+fmtDay(s.day)+' · '+e(s.label)+'</small></div></div><span class="tag">'+time(s.start_time)+' – '+time(s.end_time)+'</span></div>').join('')||'<div class="empty">No shifts scheduled here yet.</div>')+'</div></section><section class="panel"><div class="panel-head"><h2>'+(manager()?'Recent activity':'Company notes')+'</h2></div><div class="panel-body">'+(manager()?(scoped('activity').slice(0,4).map(a=>'<div class="activity-item"><i class="dot"></i><div><p>'+e(a.description)+'</p><small>'+relative(a.created_at)+'</small></div></div>').join('')||'<p class="hint">Your company activity will appear here.</p>'):'<p style="white-space:pre-wrap">'+e(settings.requirements||'Your admin hasn’t added company notes yet.')+'</p>')+'</div></section></div>';
 }
+let draft=null;
+function previewRoster(rebuild=false){
+ if(!manager()||page!=='roster')return;
+ if(addDays(week,6)<today())throw Error('Choose this week or a future week.');
+ const c=company(),rules=c.settings.autoRoster||defaultRules(),weeklyHours=c.settings.weeklyHours;
+ const from=week<today()?today():week;
+ const members=team(),existing=scoped('shifts');
+ const result=planWeek({cid,week,members,shifts:existing,leaves:scoped('leaves'),weeklyHours,rules,from,rebuild});
+ const snapshot=Object.fromEntries(existing.filter(s=>s.day>=addDays(week,-2)&&s.day<=addDays(week,13)).map(s=>[s.id,s.version]));
+ draft={...result,cid,week,from,rebuild,rules,weeklyHours,version:c.version,snapshot,name:c.name,
+  eligible:members.filter(m=>availabilityFor(m,rules).some(Boolean)).length,
+  source:demo?JSON.stringify(db):null};
+ modal.classList.add('plan-dialog');
+ show('Auto-roster preview',previewBody(draft,person,fmtDay));
+ modal.scrollTop=0;
+}
+modal.addEventListener('close',()=>{modal.classList.remove('plan-dialog');draft=null;});
+async function savePlan(form){
+ const p=draft;
+ if(!p||!manager()||p.cid!==cid||p.week!==week||p.version!==company().version||p.from<today())
+  throw Error('This preview is out of date. Refresh and generate a new roster.');
+ if(!p.required||(!p.additions.length&&!p.removals.length))return;
+ const ids=p.removals.map(s=>s.id);
+ const args={cid,week_start:week,company_version:p.version,expected_shifts:p.snapshot,remove_ids:ids,proposed:p.additions};
+ await mutation('apply_roster',args,()=>{
+  const saved=localStorage.getItem(key);
+  if((saved&&saved!==p.source)||JSON.stringify(db)!==p.source)throw Error('The roster changed. Close this preview, refresh and try again.');
+  db.shifts=db.shifts.filter(s=>s.company_id!==cid||!ids.includes(s.id));
+  db.shifts.push(...p.additions.map(s=>({...s,id:crypto.randomUUID(),version:1})));
+  noteActivity('Auto-roster · '+p.additions.length+' shifts added, '+ids.length+' removed');
+ },form);
+}
 function roster(){
  const days=Array.from({length:7},(_,i)=>addDays(week,i)),ws=shifts().filter(s=>days.includes(s.day));
- return title('A clear view of the week.',manager()?'Build your team’s schedule, one shift at a time.':'Your shifts and approved time off.',manager()?'<button class="primary" data-action="new-shift">＋ Add shift</button>':'')+
+ return title('A clear view of the week.',manager()?'Generate a draft from opening hours or assign shifts by hand.':'Your shifts and approved time off.',manager()?'<div class="row wrap"><button data-action="new-shift">＋ Add shift</button><button class="primary" data-action="preview-roster">Auto-roster</button></div>':'')+
+ (manager()?'<div class="panel planner-strip row between wrap"><div><strong>Auto-rostering</strong><p class="hint">'+(company().settings.autoRoster?'Company hours and staffing saved':'Default hours 06:00–22:00 daily · 1 person at a time')+' · '+team().filter(m=>availabilityFor(m,company().settings.autoRoster||defaultRules()).some(Boolean)).length+' included</p></div><button data-action="roster-settings">Opening hours & staffing</button></div>':'')+
  '<div class="panel"><div class="toolbar"><div class="row"><button data-week="-1" aria-label="Previous week">‹</button><span class="week-label">'+fmtDay(week)+' – '+fmtDay(addDays(week,6))+'</span><button data-week="1" aria-label="Next week">›</button></div><div class="row"><button data-action="this-week">Today</button><button data-action="export">↓ Export CSV</button></div></div><div class="table-scroll"><table class="data-table roster"><thead><tr><th>Team member</th>'+days.map(d=>'<th>'+dayName(d)+'<br><span style="color:'+(d===today()?'var(--pink)':'var(--text)')+'">'+fmtDay(d)+'</span></th>').join('')+'<th>Hours</th></tr></thead><tbody>'+
  team().map((m,i)=>'<tr><td><div class="row">'+avatar(m,i)+'<div class="person-info"><p>'+e(m.full_name)+'</p><small>'+e(m.department)+'</small></div></div></td>'+days.map(d=>{
  const s=ws.find(s=>s.user_id===m.user_id&&s.day===d),leave=ownLeaves().find(l=>l.user_id===m.user_id&&l.status==='approved'&&l.starts_on<=d&&l.ends_on>=d);
@@ -113,13 +148,14 @@ function leavePage(){
  return title('Room for life outside work.','Apply for time off and keep every decision in one place.','<button class="primary" data-action="request-leave">＋ Request leave</button>')+
  '<div class="metrics">'+metric('Your annual leave',availableDays(leaves,uid,'annual',year,settings),'Available calendar days · '+year,'☀')+metric('Your sick leave',availableDays(leaves,uid,'sick',year,settings),'Available calendar days · '+year,'♡')+metric('Pending requests',leaves.filter(l=>l.status==='pending').length,manager()?'Across this company':'Your requests','◷')+metric('Approved requests',leaves.filter(l=>l.status==='approved').length,'Recorded in this workspace','✓',true)+'</div>'+
  '<div class="notice info" style="margin-bottom:20px">Balances use calendar days and include pending requests. These are configurable company allowances; historical leave must be accounted for before operational use. Split requests that cross a calendar year.</div>'+
- '<section class="panel"><div class="panel-head"><h2>'+(manager()?'Company leave applications':'Your applications')+'</h2></div><div class="panel-body">'+(leaves.map(l=>'<article class="list-item"><div class="row between wrap"><div><div class="row"><h3>'+e(person(l.user_id))+'</h3><span class="tag '+l.status+'">'+l.status+'</span></div><p style="margin:8px 0;font-size:13px">'+e(l.kind)+' · '+fmtDay(l.starts_on,{day:'numeric',month:'short',year:'numeric'})+' – '+fmtDay(l.ends_on)+' · '+daysBetween(l.starts_on,l.ends_on)+' day(s)</p><p class="hint" style="white-space:pre-wrap">'+e(l.reason||'No reason provided')+'</p>'+(l.decision_note?'<p class="hint" style="margin-top:8px">Admin note: '+e(l.decision_note)+'</p>':'')+'</div><div class="row wrap">'+(l.status==='pending'&&manager()&&l.user_id!==uid?'<button data-review="'+e(l.id)+'" data-decision="rejected">Decline</button><button class="primary" data-review="'+e(l.id)+'" data-decision="approved">Approve</button>':'')+(l.status==='pending'&&l.user_id===uid?'<button data-cancel-leave="'+e(l.id)+'">Cancel request</button>':'')+'</div></div>'+(l.user_id===uid&&manager()&&l.status==='pending'?'<p class="hint" style="margin-top:10px">Another company admin must review your request.</p>':'')+'</article>').join('')||'<div class="empty"><h3>A little breathing room.</h3><p>Your leave applications will appear here.</p></div>')+'</div></section>';
+ '<section class="panel"><div class="panel-head"><h2>'+(manager()?'Company leave applications':'Your applications')+'</h2></div><div class="panel-body">'+(leaves.map(l=>'<article class="list-item"><div class="row between wrap"><div><div class="row"><h3>'+e(person(l.user_id))+'</h3><span class="tag '+l.status+'">'+l.status+'</span></div><p style="margin:8px 0;font-size:13px">'+e(l.kind)+' · '+fmtDay(l.starts_on,{day:'numeric',month:'short',year:'numeric'})+' – '+fmtDay(l.ends_on)+' · '+daysBetween(l.starts_on,l.ends_on)+' day(s)</p><p class="hint" style="white-space:pre-wrap">'+e(l.reason||'No reason provided')+'</p>'+(l.decision_note?'<p class="hint" style="margin-top:8px">Admin note: '+e(l.decision_note)+'</p>':'')+'</div><div class="row wrap">'+(l.status==='pending'&&manager()&&l.user_id!==uid?'<button data-review="'+e(l.id)+'" data-decision="check">Check cover</button><button data-review="'+e(l.id)+'" data-decision="rejected">Decline</button><button class="primary" data-review="'+e(l.id)+'" data-decision="approved">Approve</button>':'')+(l.status==='pending'&&l.user_id===uid?'<button data-cancel-leave="'+e(l.id)+'">Cancel request</button>':'')+'</div></div>'+(l.user_id===uid&&manager()&&l.status==='pending'?'<p class="hint" style="margin-top:10px">Another company admin must review your request.</p>':'')+'</article>').join('')||'<div class="empty"><h3>A little breathing room.</h3><p>Your leave applications will appear here.</p></div>')+'</div></section>';
 }
 function settingsPage(){
  if(!manager())return '';
  const c=company(),s=c.settings;
  return title('Make this workspace yours.','Company-specific settings for the way your team works.','<button data-action="new-company">＋ Add company</button>')+
  '<form id="settings-form" class="form-stack"><div class="settings-grid"><section class="panel"><div class="panel-head"><h2>Company profile</h2></div><div class="panel-body form-stack"><label>Company name<input name="name" value="'+e(c.name)+'" required minlength="2" maxlength="100"></label><label>Business type<input name="industry" value="'+e(c.industry)+'" required maxlength="80"></label><label>Departments (one per line)<textarea name="departments" required>'+e(s.departments.join('\n'))+'</textarea></label><label>Weekly hours target<input type="number" name="weeklyHours" value="'+s.weeklyHours+'" required min="1" max="84" step=".5"></label><p class="hint">Used for roster warnings. This does not determine statutory working-hour limits or overtime pay.</p></div></section><section class="panel"><div class="panel-head"><h2>Leave policy</h2></div><div class="panel-body form-stack"><div class="form-row"><label>Annual allowance (days)<input name="annualDays" type="number" required min="0" max="365" value="'+s.annualDays+'"></label><label>Sick allowance (days)<input name="sickDays" type="number" required min="0" max="365" value="'+s.sickDays+'"></label></div><label>Annual leave notice (days)<input name="noticeDays" type="number" required min="0" max="365" value="'+s.noticeDays+'"></label><p class="hint">Calendar-year allowances. Pending and approved requests reserve days. Sick, unpaid and other leave do not use the annual notice period.</p><div class="notice">Confirm each company’s policy against applicable employment requirements before use. These settings are not legal certification.</div></div></section></div>'+
+ rosterRulesPanel(c,team())+
  '<section class="panel"><div class="panel-head row between"><h2>Shift patterns</h2><button type="button" data-action="add-pattern">＋ Add pattern</button></div><div class="panel-body stack" id="patterns">'+s.shiftPatterns.map(patternFields).join('')+'</div></section><section class="panel"><div class="panel-head"><h2>Company requirements & notes</h2></div><div class="panel-body"><label>Guidance visible to your staff<textarea name="requirements" maxlength="3000" placeholder="Uniforms, break arrangements, handovers, minimum coverage…">'+e(s.requirements)+'</textarea></label><p class="hint" style="margin-top:10px">Written guidance is shown to staff. Only the structured leave and scheduling rules above are enforced automatically.</p></div></section><div class="form-actions"><button type="submit" class="primary">Save company settings</button></div><p class="error-text" role="alert"></p></form>';
 }
 function patternFields(p){return '<div class="pattern"><label>Pattern name<input class="pattern-name" value="'+e(p.name)+'" maxlength="60" required></label><label>Starts<input class="pattern-start" type="time" value="'+e(p.start)+'" required></label><label>Ends<input class="pattern-end" type="time" value="'+e(p.end)+'" required></label><button type="button" data-action="remove-pattern" aria-label="Remove pattern">✕</button></div>';}
@@ -155,6 +191,7 @@ document.addEventListener('change',event=>{
 document.addEventListener('click',async event=>{
  const b=event.target.closest('button');if(!b)return;
  try{
+ if(b.dataset.planMode){previewRoster(b.dataset.planMode==='rebuild');return;}
  if(b.dataset.demo){startDemo(b.dataset.demo);return;}
  if(b.dataset.auth){authMode=b.dataset.auth;auth();return;}
  if(b.dataset.page){page=b.dataset.page;if(!manager()&&['team','settings'].includes(page))page='overview';render();return;}
@@ -163,7 +200,19 @@ document.addEventListener('click',async event=>{
  if(b.dataset.editMember){editMember(b.dataset.editMember);return;}
  if(b.dataset.review){
   const l=scoped('leaves').find(l=>l.id===b.dataset.review),decision=b.dataset.decision;
-  show(decision==='approved'?'Approve this time off?':'Decline this request?','<form id="review-form" class="form-stack"><input type="hidden" name="request_id" value="'+e(l.id)+'"><input type="hidden" name="decision" value="'+decision+'"><p>'+e(person(l.user_id))+' · '+fmtDay(l.starts_on)+' – '+fmtDay(l.ends_on)+'</p>'+(decision==='approved'?'<div class="notice">Approving removes any shifts that overlap this leave, including overnight shifts.</div>':'')+'<label>Note to staff<textarea name="note" maxlength="1000" '+(decision==='rejected'?'required':'')+'></textarea></label><button type="submit" class="primary">Confirm '+(decision==='approved'?'approval':'decline')+'</button><p class="error-text" role="alert"></p></form>');return;
+  if(!manager()||!l||l.user_id===uid||l.status!=='pending')throw Error('This request is unavailable.');
+  let cover='';
+  if(decision!=='rejected'){
+   const settings=company().settings;
+   const impact=assessLeave({cid,request:l,members:team(),shifts:shifts(),leaves:ownLeaves(),weeklyHours:settings.weeklyHours,rules:settings.autoRoster||defaultRules(),asOf:today()});
+   cover=coveragePanel(impact,person,fmtDay,!!settings.autoRoster);
+   modal.classList.add('plan-dialog');
+   if(decision==='check'){
+    show('Cover for '+person(l.user_id),cover+'<div class="form-actions"><button data-action="close">Close</button><button class="primary" data-review="'+e(l.id)+'" data-decision="approved">Review approval</button></div>');
+    return;
+   }
+  }
+  show(decision==='approved'?'Approve this time off?':'Decline this request?','<form id="review-form" class="form-stack"><input type="hidden" name="request_id" value="'+e(l.id)+'"><input type="hidden" name="decision" value="'+decision+'"><p>'+e(person(l.user_id))+' · '+fmtDay(l.starts_on)+' – '+fmtDay(l.ends_on)+'</p>'+cover+'<label>Note to staff<textarea name="note" maxlength="1000" '+(decision==='rejected'?'required':'')+'></textarea></label><button type="submit" class="primary">Confirm '+(decision==='approved'?'approval':'decline')+'</button><p class="error-text" role="alert"></p></form>');return;
  }
  if(b.dataset.cancelLeave){const id=b.dataset.cancelLeave;show('Cancel your request?','<p>Your reserved leave days will become available again.</p><div class="form-actions"><button data-action="close">Keep request</button><button class="danger" data-confirm-cancel="'+e(id)+'">Cancel request</button></div>');return;}
  if(b.dataset.confirmCancel){await mutation('cancel_leave',{request_id:b.dataset.confirmCancel},()=>{const l=db.leaves.find(l=>l.id===b.dataset.confirmCancel);if(l.status!=='pending'||l.user_id!==uid)throw Error('Only your pending requests can be cancelled.');l.status='cancelled';});return;}
@@ -176,6 +225,9 @@ document.addEventListener('click',async event=>{
  case 'accept':if(demo){notify('Invitations connect real accounts after cloud setup.');break;}await call('accept_invitations');await refresh();render();notify(db.companies.length?'Company access refreshed':'No invitations for this verified email yet.');break;
  case 'new-company':show('Create a company workspace',createCompanyForm());break;
  case 'new-shift':shiftDialog();break;
+ case 'copy-monday':copyHours();break;
+ case 'preview-roster':previewRoster();break;
+ case 'roster-settings':if(manager()){close();page='settings';render();$('#auto-rules').scrollIntoView({block:'start'});}break;
  case 'request-leave':requestLeave();break;
  case 'invite':inviteDialog();break;
  case 'this-week':week=monday();render();break;
@@ -189,6 +241,7 @@ document.addEventListener('submit',async event=>{
  const f=event.target;if(!(f instanceof HTMLFormElement))return;event.preventDefault();
  const values=Object.fromEntries(new FormData(f));const v=values;
  try{
+ if(f.id==='apply-plan'){await savePlan(f);return;}
  if(f.id==='auth-form'){
   if(!client)return;
   const button=f.querySelector('button[type=submit]');button.disabled=true;
@@ -251,10 +304,10 @@ document.addEventListener('submit',async event=>{
   if(!departments.length||departments.length>30||departments.some(d=>d.length>100))throw Error('Add 1–30 departments, up to 100 characters each.');
   const patterns=[...document.querySelectorAll('.pattern')].map(p=>({name:p.querySelector('.pattern-name').value.trim(),start:p.querySelector('.pattern-start').value,end:p.querySelector('.pattern-end').value}));
   if(patterns.some(p=>!p.name||p.start===p.end))throw Error('Every shift needs a name and different start and end times.');
-  const config={weeklyHours:Number(v.weeklyHours),annualDays:Number(v.annualDays),sickDays:Number(v.sickDays),noticeDays:Number(v.noticeDays),departments,shiftPatterns:patterns,requirements:v.requirements.trim()};
+  const config={autoRoster:readRules(f,company().settings.autoRoster),weeklyHours:Number(v.weeklyHours),annualDays:Number(v.annualDays),sickDays:Number(v.sickDays),noticeDays:Number(v.noticeDays),departments,shiftPatterns:patterns,requirements:v.requirements.trim()};
   await mutation('update_company',{cid,company_name:v.name.trim(),company_industry:v.industry.trim(),config,expected_version:company().version},()=>{Object.assign(company(),{name:v.name.trim(),industry:v.industry.trim(),settings:config,version:company().version+1});noteActivity('Company settings updated');},f);return;
  }
- }catch(error){formError(f,error);}
+ }catch(error){formError(f,error);f.querySelector('.error-text')?.scrollIntoView({block:'nearest'});}
 });
 async function boot(){
  const requestedDemo=new URLSearchParams(location.search).get('demo');

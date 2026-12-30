@@ -9,7 +9,7 @@ Open dashboard.html?demo=admin or dashboard.html?demo=staff through a web server
 ## Connect a new Supabase project
 
 1. Create a Supabase project in your own account at https://supabase.com/dashboard. Choose the region appropriate to your organisation. Review the provider's current plan before creating resources. Keep the database password private.
-2. Open the project's SQL Editor. Run supabase/migrations/001_workspaces.sql once in a new, empty project. This creates the tables, row-level access policies and database functions.
+2. Open the project's SQL Editor. In a new project run supabase/migrations/001_workspaces.sql, then supabase/migrations/002_auto_roster.sql. For an existing 001 installation run only 002. This creates the tables, row-level access policies and database functions.
 3. In Authentication settings, enable email/password sign-in and require email confirmation. Add your deployed URL as the Site URL and allow the exact dashboard redirect URL, e.g. https://shadowlessf.github.io/ShiftMV/dashboard.html. Configure your email delivery provider for real staff usage.
 4. Copy the project URL and public publishable key from the project API settings. Put them in config.js:
    window.SHIFTMV_CONFIG = {
@@ -54,10 +54,18 @@ Run locally with Node 22 and Python 3:
     npx playwright install chromium
     npm run test:ui
 
-For database tests use a disposable PostgreSQL 16 database only. Run tests/database-bootstrap.sql, the migration, then tests/database.sql. Never run the test bootstrap or test fixtures against production.
+For database tests use a disposable PostgreSQL 16 database only. Run tests/database-bootstrap.sql, both numbered migrations in order, then tests/database.sql. Never run the test bootstrap or test fixtures against production.
 
 ## Documentation
 
 - https://supabase.com/docs/guides/database/postgres/row-level-security
 - https://supabase.com/docs/reference/javascript/auth-signup
 - https://supabase.com/docs/reference/javascript/auth-signinwithpassword
+
+## Auto-rostering and leave coverage
+
+Open Roster → Opening hours & staffing. Set open days, opening and closing times, minimum simultaneous staffing per day, maximum shift length, rest, weekly days and availability. The weekly hours target caps automatic assignments. Equal opening and closing times represent 24 hours. Untick a day for closures. Staff are included by default. Owners and admins opt in through the availability grid.
+
+Choose a week, open Auto-roster, then review Fill gaps or Rebuild week. The latter lists removals and requires explicit confirmation. Past dates are protected. Opening periods belong to the date they begin. Overnight shifts count toward the week they start in, and the preview only creates shifts starting within the chosen week. The planner evenly divides uncovered periods within shift limits and favours people with fewer hours. It may leave gaps even if a different arrangement could cover them. Check gaps, actual job roles, breaks and rest requirements before applying. Automatic limits guide proposed shifts and do not prevent manual edits.
+
+On a pending request, Check cover compares minimum staffing with the scheduled team before and after removing the applicant's conflicting shifts. It simulates eligible cover while preserving other assignments. Figures include any existing gaps in the affected opening periods. Suggestions are provisional and exclude approved absences. Manually review work outside opening hours, required qualifications and other pending leave. Approval removes conflicting shifts. Use Fill gaps to review assignments after approval.
