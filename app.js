@@ -1,3 +1,4 @@
+import {icons,phoneRoster} from './phone.js';
 import {planWeek,assessLeave,defaultRules,availabilityFor} from './planner.js';
 import {rosterRulesPanel,readRules,copyHours,previewBody,coveragePanel} from './roster-ui.js';
 import {defaults,today,addDays,monday,daysBetween,shiftHours,shiftOverlapsLeave,escapeHtml as e,csvCell,availableDays,checkLeave,makeDemo} from './core.js';
@@ -5,7 +6,8 @@ import {connect,call,loadWorkspace} from './cloud.js';
 const $=s=>document.querySelector(s), root=$('#root'), modal=$('#modal');
 let client=null,db=null,demo=false,uid=null,cid=null,page='overview',week=monday(),authMode='login',busy=false,loadedAt=null,loadError='',recovering=false,generation=0,refreshing=false;
 const key='shiftmv-workspaces-demo-v1';
-const icons={overview:'◈',roster:'▦',team:'♧',leave:'◷',settings:'⚙'};
+let dayIndex=daysBetween(week,today())-1;
+function jumpToToday(){week=monday();dayIndex=daysBetween(week,today())-1;}
 const titles={overview:'Overview',roster:'Weekly roster',team:'Your team',leave:'Time off',settings:'Company settings'};
 function initials(name){return name.split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase();}
 function avatar(m,i=0){return '<span class="avatar '+(['','pink','cyan'][i%3])+'">'+e(initials(m.full_name))+'</span>';}
@@ -61,7 +63,7 @@ function startDemo(role='admin'){
  page='overview';render();
 }
 function auth(){
- root.innerHTML='<div class="auth-layout"><section class="auth-story">'+logo()+'<div class="eyebrow">Your team, in sync</div><h1>A better rhythm<br>for <span>every day.</span></h1><p>One place for your people, their shifts, and the time they need away.</p><div class="orbit-art" aria-hidden="true">'+Array.from({length:9},()=>'<i></i>').join('')+'</div></section><section class="auth-main"><div class="auth-card">'+
+ root.innerHTML='<div class="auth-layout"><section class="auth-story">'+logo()+'<div class="eyebrow">Your team, in sync</div><h1>A better rhythm<br>for <span>every day.</span></h1><p>One place for your people, their shifts, and the time they need away.</p><div class="orbit-art" aria-hidden="true">'+Array.from({length:9},()=>'<i></i>').join('')+'</div></section><section class="auth-main"><div class="auth-card"><div class="phone-logo">'+logo()+'</div>'+
  '<div class="eyebrow" style="margin-bottom:15px">Welcome to ShiftMV</div><h2>'+({login:'Your work starts here.',signup:'Make yourself at home.',reset:'Reset your password.',password:'Choose a new password.'}[authMode])+'</h2><p>One personal account. Access only the companies you belong to.</p>'+
  (!client?'<div class="notice info">Cloud connection is not set up yet. Explore the working demo below; real account creation and cloud saving will become available after setup.</div>':'')+
  (!['password','reset'].includes(authMode)?'<div class="tabs"><button data-auth="login" class="'+(authMode==='login'?'active':'')+'">Sign in</button><button data-auth="signup" class="'+(authMode==='signup'?'active':'')+'">Create account</button></div>':'<div style="height:24px"></div>')+
@@ -84,7 +86,7 @@ function render(){
  (demo?'<div class="demo-control"><strong>Demo workspace</strong><small style="display:block">Sample data · saved locally</small><select id="demo-role" aria-label="Demo role"><option value="admin" '+(manager()?'selected':'')+'>Owner view</option><option value="staff" '+(!manager()?'selected':'')+'>Staff view</option></select></div>':'<div class="cloud-account"><span class="hint">Your personal account</span><button class="ghost" data-action="accept">Check invitations</button></div>')+
  '<div class="row profile">'+avatar(m)+'<div><strong>'+e(m.full_name)+'</strong><br><small>'+e(m.role)+' · '+(demo?'Demo':'Company member')+'</small></div></div><button class="ghost" data-action="signout">'+(demo?'Exit demo ↗':'Sign out ↗')+'</button></div></aside><div class="workspace"><header class="topbar"><div><strong>'+e(company().name)+'</strong><p>'+e(company().industry)+' <span class="muted"> / '+titles[page]+'</span></p></div><div class="sync"><i class="dot '+(!loadError?'pulse':'')+'"></i>'+e(demo?'Demo · saved in this browser':loadError?'Refresh needed':loadedAt?'Cloud · updated '+loadedAt.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):'Cloud workspace')+'</div><button class="ghost" data-action="refresh" aria-label="Refresh workspace">↻ Refresh</button>'+avatar(m)+'</header><div class="content">'+(loadError?'<div class="notice error" style="margin-bottom:20px">'+e(loadError)+'</div>':'')+({overview:overview,roster:roster,team:teamPage,leave:leavePage,settings:settingsPage}[page])()+'<p class="footer-note">'+(demo?'DEMO MODE · Changes are saved only in this browser.':'Company data is saved to the cloud. All times use Maldives local time.')+' · <a href="legacy-dashboard.html" target="_blank" rel="noopener">Original scheduling & cost demo ↗</a></p></div></div></div>';
 }
-function title(text,sub,action=''){return '<div class="row between page-title"><div><h1>'+text+'</h1><p>'+sub+'</p></div>'+action+'</div>';}
+function title(text,sub,action=''){return '<div class="row between page-title page-'+page+'"><div><h1>'+text+'</h1><p>'+sub+'</p></div>'+action+'</div>';}
 function metric(label,value,sub,icon,highlight=false){return '<article class="panel metric '+(highlight?'metric-highlight':'')+'"><span class="metric-icon" aria-hidden="true">'+icon+'</span><small>'+label+'</small><div class="value">'+value+'</div><small>'+sub+'</small></article>';}
 function overview(){
  const ws=shifts().filter(s=>s.day>=week&&s.day<=addDays(week,6)),pending=ownLeaves().filter(l=>l.status==='pending'),me=member(),settings=company().settings;
@@ -130,9 +132,11 @@ async function savePlan(form){
 }
 function roster(){
  const days=Array.from({length:7},(_,i)=>addDays(week,i)),ws=shifts().filter(s=>days.includes(s.day));
- return title('A clear view of the week.',manager()?'Generate a draft from opening hours or assign shifts by hand.':'Your shifts and approved time off.',manager()?'<div class="row wrap"><button data-action="new-shift">＋ Add shift</button><button class="primary" data-action="preview-roster">Auto-roster</button></div>':'')+
+ return title('Roster',manager()?'Generate a draft from opening hours or assign shifts by hand.':'Your shifts and approved time off.',manager()?'<div class="row wrap"><button data-action="new-shift">＋ Add shift</button><button class="primary" data-action="preview-roster">Auto-roster</button></div>':'')+
  (manager()?'<div class="panel planner-strip row between wrap"><div><strong>Auto-rostering</strong><p class="hint">'+(company().settings.autoRoster?'Company hours and staffing saved':'Default hours 06:00–22:00 daily · 1 person at a time')+' · '+team().filter(m=>availabilityFor(m,company().settings.autoRoster||defaultRules()).some(Boolean)).length+' included</p></div><button data-action="roster-settings">Opening hours & staffing</button></div>':'')+
- '<div class="panel"><div class="toolbar"><div class="row"><button data-week="-1" aria-label="Previous week">‹</button><span class="week-label">'+fmtDay(week)+' – '+fmtDay(addDays(week,6))+'</span><button data-week="1" aria-label="Next week">›</button></div><div class="row"><button data-action="this-week">Today</button><button data-action="export">↓ Export CSV</button></div></div><div class="table-scroll"><table class="data-table roster"><thead><tr><th>Team member</th>'+days.map(d=>'<th>'+dayName(d)+'<br><span style="color:'+(d===today()?'var(--pink)':'var(--text)')+'">'+fmtDay(d)+'</span></th>').join('')+'<th>Hours</th></tr></thead><tbody>'+
+ '<div class="panel roster-panel"><div class="toolbar"><div class="row"><button data-week="-1" aria-label="Previous week">‹</button><span class="week-label">'+fmtDay(week)+' – '+fmtDay(addDays(week,6))+'</span><button data-week="1" aria-label="Next week">›</button></div><div class="row"><button data-action="this-week">Today</button><button data-action="export">↓ Export CSV</button></div></div>'+
+ phoneRoster({days,index:dayIndex,team:team(),shifts:shifts(),leaves:ownLeaves(),manager:manager(),fmtDay,today:today(),weeklyHours:company().settings.weeklyHours})+
+ '<div class="table-scroll weekly-grid"><table class="data-table roster"><thead><tr><th>Team member</th>'+days.map(d=>'<th>'+dayName(d)+'<br><span style="color:'+(d===today()?'var(--pink)':'var(--text)')+'">'+fmtDay(d)+'</span></th>').join('')+'<th>Hours</th></tr></thead><tbody>'+
  team().map((m,i)=>'<tr><td><div class="row">'+avatar(m,i)+'<div class="person-info"><p>'+e(m.full_name)+'</p><small>'+e(m.department)+'</small></div></div></td>'+days.map(d=>{
  const s=ws.find(s=>s.user_id===m.user_id&&s.day===d),leave=ownLeaves().find(l=>l.user_id===m.user_id&&l.status==='approved'&&l.starts_on<=d&&l.ends_on>=d);
  return '<td><button class="shift '+(leave?'leave':s?(time(s.start_time)>='12:00'?'evening':''):'off')+'" '+(!manager()||leave?'disabled':'data-shift-user="'+e(m.user_id)+'" data-shift-day="'+d+'"')+' aria-label="'+e(m.full_name+' '+d+' '+(leave?'Approved leave':s?s.label:'Add shift'))+'">'+(leave?'<strong>On leave</strong><small>'+e(leave.kind)+'</small>':s?'<strong>'+e(s.label)+'</strong><span>'+time(s.start_time)+'–'+time(s.end_time)+'</span>':manager()?'+':'—')+'</button></td>';}).join('')+'<td><strong style="color:'+(ws.filter(s=>s.user_id===m.user_id).reduce((a,s)=>a+shiftHours(s),0)>company().settings.weeklyHours?'var(--warn)':'inherit')+'">'+ws.filter(s=>s.user_id===m.user_id).reduce((a,s)=>a+shiftHours(s),0)+'h</strong></td></tr>').join('')+'</tbody></table></div><div class="toolbar hint"><span><span class="accent">●</span> Morning &nbsp; <span style="color:var(--cyan)">●</span> Evening &nbsp; <span style="color:var(--green)">●</span> Approved leave</span><span>Company target: '+company().settings.weeklyHours+'h/week · highlighted when exceeded</span></div></div><div class="notice info" style="margin-top:18px">All times are Maldives local time. Overnight shifts end the following day. Hours show scheduled duration, including breaks; this view is not a payroll calculation.</div>';
@@ -140,7 +144,7 @@ function roster(){
 function teamPage(){
  if(!manager())return '';
  return title('Good work starts with people.','Invite colleagues and give each person the right access.','<button class="primary" data-action="invite">＋ Invite member</button>')+
- '<section class="panel"><div class="panel-head row between"><h2>Company team</h2><span class="tag">'+team().length+' active</span></div><div class="table-scroll"><table class="data-table"><thead><tr><th>Person</th><th>Department</th><th>Role</th><th>Status</th><th></th></tr></thead><tbody>'+scoped('members').map((m,i)=>'<tr><td><div class="row">'+avatar(m,i)+'<div class="person-info"><p>'+e(m.full_name)+'</p><small>'+(m.user_id===uid?'You':'Company member')+'</small></div></div></td><td>'+e(m.department)+'</td><td><span class="tag">'+e(m.role)+'</span></td><td>'+ (m.active?'<span style="color:var(--green)">Active</span>':'<span class="muted">Suspended</span>')+'</td><td>'+(m.role!=='owner'&&m.user_id!==uid&&(member().role==='owner'||m.role==='staff')?'<button class="ghost" data-edit-member="'+e(m.user_id)+'">Edit</button>':'')+'</td></tr>').join('')+'</tbody></table></div></section>'+
+ '<section class="panel"><div class="panel-head row between"><h2>Company team</h2><span class="tag">'+team().length+' active</span></div><div class="table-scroll"><table class="data-table directory"><thead><tr><th>Person</th><th>Department</th><th>Role</th><th>Status</th><th></th></tr></thead><tbody>'+scoped('members').map((m,i)=>'<tr><td><div class="row">'+avatar(m,i)+'<div class="person-info"><p>'+e(m.full_name)+'</p><small>'+(m.user_id===uid?'You':'Company member')+'</small></div></div></td><td>'+e(m.department)+'</td><td><span class="tag">'+e(m.role)+'</span></td><td>'+ (m.active?'<span style="color:var(--green)">Active</span>':'<span class="muted">Suspended</span>')+'</td><td>'+(m.role!=='owner'&&m.user_id!==uid&&(member().role==='owner'||m.role==='staff')?'<button class="ghost" data-edit-member="'+e(m.user_id)+'">Edit</button>':'')+'</td></tr>').join('')+'</tbody></table></div></section>'+
  '<section class="panel" style="margin-top:22px"><div class="panel-head"><h2>Invitations</h2><p class="hint">Share the sign-in link yourself. Invitations do not send email automatically and expire after 7 days.</p></div><div class="panel-body">'+(scoped('invitations').map(inv=>'<div class="list-item row between wrap"><div><strong>'+e(inv.full_name)+'</strong><p>'+e(inv.email)+'</p><small>'+e(inv.role)+' · '+(new Date(inv.expires_at)<new Date()?'Expired':'Expires '+relative(inv.expires_at))+'</small></div><button data-revoke="'+e(inv.id)+'" '+(inv.role==='admin'&&member().role!=='owner'?'disabled':'')+'>Revoke</button></div>').join('')||'<div class="empty">No pending invitations.</div>')+'</div></section>';
 }
 function leavePage(){
@@ -161,7 +165,7 @@ function settingsPage(){
 function patternFields(p){return '<div class="pattern"><label>Pattern name<input class="pattern-name" value="'+e(p.name)+'" maxlength="60" required></label><label>Starts<input class="pattern-start" type="time" value="'+e(p.start)+'" required></label><label>Ends<input class="pattern-end" type="time" value="'+e(p.end)+'" required></label><button type="button" data-action="remove-pattern" aria-label="Remove pattern">✕</button></div>';}
 function shiftDialog(userId,day){
  const s=scoped('shifts').find(s=>s.user_id===userId&&s.day===day),patterns=company().settings.shiftPatterns;
- show(s?'Edit shift':'Add a shift','<form id="shift-form" class="form-stack"><label>Team member<select name="user" '+(userId?'disabled':'')+'>'+team().map(m=>'<option value="'+e(m.user_id)+'" '+(m.user_id===userId?'selected':'')+'>'+e(m.full_name)+'</option>').join('')+'</select></label><label>Date<input name="day" type="date" value="'+(day||today())+'" '+(day?'readonly':'')+' required></label><label>Use a pattern<select id="shift-pattern"><option value="">Custom shift</option>'+patterns.map((p,i)=>'<option value="'+i+'">'+e(p.name)+' · '+p.start+'–'+p.end+'</option>').join('')+'</select></label><label>Shift name<input name="label" value="'+e(s?.label||patterns[0].name)+'" required maxlength="60"></label><div class="form-row"><label>Start time<input name="start" type="time" required value="'+time(s?.start_time||patterns[0].start)+'"></label><label>End time<input name="end" type="time" required value="'+time(s?.end_time||patterns[0].end)+'"></label></div><p class="hint">An end time before the start means an overnight shift. Approved leave and overlapping shifts are blocked.</p><input name="version" type="hidden" value="'+(s?.version||0)+'"><div class="form-actions">'+(s?'<button type="button" class="danger" data-delete-shift="'+e(s.id)+'" data-version="'+s.version+'">Remove shift</button>':'')+'<button type="submit" class="primary">Save shift</button></div><p class="error-text" role="alert"></p></form>');
+ show(s?'Edit shift':'Add a shift','<form id="shift-form" class="form-stack"><label>Team member<select name="user" '+(userId?'disabled':'')+'>'+team().map(m=>'<option value="'+e(m.user_id)+'" '+(m.user_id===userId?'selected':'')+'>'+e(m.full_name)+'</option>').join('')+'</select></label><label>Date<input name="day" type="date" value="'+(day||today())+'" '+(day&&userId?'readonly':'')+' required></label><label>Use a pattern<select id="shift-pattern"><option value="">Custom shift</option>'+patterns.map((p,i)=>'<option value="'+i+'">'+e(p.name)+' · '+p.start+'–'+p.end+'</option>').join('')+'</select></label><label>Shift name<input name="label" value="'+e(s?.label||patterns[0].name)+'" required maxlength="60"></label><div class="form-row"><label>Start time<input name="start" type="time" required value="'+time(s?.start_time||patterns[0].start)+'"></label><label>End time<input name="end" type="time" required value="'+time(s?.end_time||patterns[0].end)+'"></label></div><p class="hint">An end time before the start means an overnight shift. Approved leave and overlapping shifts are blocked.</p><input name="version" type="hidden" value="'+(s?.version||0)+'"><div class="form-actions">'+(s?'<button type="button" class="danger" data-delete-shift="'+e(s.id)+'" data-version="'+s.version+'">Remove shift</button>':'')+'<button type="submit" class="primary">Save shift</button></div><p class="error-text" role="alert"></p></form>');
 }
 function requestLeave(){show('A little time for you.','<form id="leave-form" class="form-stack"><label>Leave type<select name="kind"><option value="annual">Annual leave</option><option value="sick">Sick leave</option><option value="unpaid">Unpaid leave</option><option value="other">Other leave</option></select></label><div class="form-row"><label>First day<input type="date" name="first" required min="'+today()+'" value="'+today()+'"></label><label>Last day<input type="date" name="last" required min="'+today()+'" value="'+today()+'"></label></div><label>Reason (optional)<textarea name="reason" maxlength="1000" placeholder="Share what your admin needs to know."></textarea></label><p class="hint">Dates count as calendar days. Pending requests reserve your balance. You can cancel while the request is pending.</p><button type="submit" class="primary">Submit request</button><p class="error-text" role="alert"></p></form>');}
 function inviteDialog(){
@@ -178,7 +182,7 @@ function exportRoster(){
 async function signOut(){if(demo&&!client)client=await connect();if(!demo&&client){const {error}=await client.auth.signOut();if(error)throw error;}generation++;db=null;demo=false;uid=null;cid=null;authMode='login';loadError='';close();history.replaceState(null,'',location.pathname);auth();}
 document.addEventListener('change',event=>{
  const el=event.target;
- if(el.id==='company-switch'){cid=el.value;week=monday();page='overview';render();}
+ if(el.id==='company-switch'){cid=el.value;jumpToToday();page='overview';render();window.scrollTo(0,0);}
  if(el.id==='demo-role'&&demo){
   const next=el.value==='staff'?'person-1':'person-0';
   const access=db.members.filter(m=>m.user_id===next&&m.active);
@@ -194,7 +198,15 @@ document.addEventListener('click',async event=>{
  if(b.dataset.planMode){previewRoster(b.dataset.planMode==='rebuild');return;}
  if(b.dataset.demo){startDemo(b.dataset.demo);return;}
  if(b.dataset.auth){authMode=b.dataset.auth;auth();return;}
- if(b.dataset.page){page=b.dataset.page;if(!manager()&&['team','settings'].includes(page))page='overview';render();return;}
+ if(b.dataset.page){
+  page=b.dataset.page;
+  if(!manager()&&['team','settings'].includes(page))page='overview';
+  render();window.scrollTo(0,0);return;
+ }
+ if(b.dataset.rosterIndex!==undefined){
+  dayIndex=Number(b.dataset.rosterIndex);
+  render();document.querySelector('[data-roster-index="'+dayIndex+'"]')?.focus({preventScroll:true});return;
+ }
  if(b.dataset.week){week=addDays(week,Number(b.dataset.week)*7);render();return;}
  if(b.dataset.shiftUser){shiftDialog(b.dataset.shiftUser,b.dataset.shiftDay);return;}
  if(b.dataset.editMember){editMember(b.dataset.editMember);return;}
@@ -224,13 +236,13 @@ document.addEventListener('click',async event=>{
  case 'refresh':if(demo){try{const saved=JSON.parse(localStorage.getItem(key));if(saved)db=saved;}catch{throw Error('Could not read this browser’s demo data.');}}else await refresh();render();notify(demo?'Demo data refreshed':'Workspace refreshed');break;
  case 'accept':if(demo){notify('Invitations connect real accounts after cloud setup.');break;}await call('accept_invitations');await refresh();render();notify(db.companies.length?'Company access refreshed':'No invitations for this verified email yet.');break;
  case 'new-company':show('Create a company workspace',createCompanyForm());break;
- case 'new-shift':shiftDialog();break;
+ case 'new-shift':shiftDialog(undefined,matchMedia('(max-width: 900px)').matches&&page==='roster'?addDays(week,dayIndex):undefined);break;
  case 'copy-monday':copyHours();break;
  case 'preview-roster':previewRoster();break;
  case 'roster-settings':if(manager()){close();page='settings';render();$('#auto-rules').scrollIntoView({block:'start'});}break;
  case 'request-leave':requestLeave();break;
  case 'invite':inviteDialog();break;
- case 'this-week':week=monday();render();break;
+ case 'this-week':jumpToToday();render();break;
  case 'export':exportRoster();break;
  case 'add-pattern':if(document.querySelectorAll('.pattern').length>=10){notify('Up to 10 shift patterns per company.');break;}$('#patterns').insertAdjacentHTML('beforeend',patternFields({name:'New shift',start:'09:00',end:'17:00'}));break;
  case 'remove-pattern':if(document.querySelectorAll('.pattern').length>1)b.closest('.pattern').remove();else notify('Keep at least one shift pattern.');break;
