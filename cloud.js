@@ -32,6 +32,12 @@ export async function loadWorkspace(){
   if(permission.error?.code==='PGRST202')result.subscriptionAccess='missing';
   else if(!permission.error)result.subscriptionAccess=permission.data===true?'allowed':'denied';
  }catch{ /* Reporting is optional. Fail closed. */ }
+ result.logAccess='unavailable';
+ try{
+  const access=await client.rpc('shiftmv_activity_access');
+  if(access.error?.code==='PGRST202')result.logAccess='missing';
+  else if(!access.error&&typeof access.data==='boolean')result.logAccess=access.data?'allowed':'company';
+ }catch{ /* Optional reporting must not prevent sign-in. */ }
  // Paginate business data; Supabase's default 1000-row limit must not silently truncate a roster.
  for(const [name,query] of queries){
   let rows=[],from=0;

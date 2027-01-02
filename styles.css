@@ -280,3 +280,19 @@ dialog:has(.subscription-body){width:min(720px,96vw)}
 .subscription-list p{color:#d4d7e8;font-size:13px;margin:8px 0 4px}
 .subscription-list small,.subscription-stats small{font-size:12px;color:var(--muted)}
 @media(max-width:600px){.subscription-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.subscription-body select,.subscription-body input{min-width:0}.subscription-entry{padding:10px}}
+
+dialog:has(.log-body){width:min(800px,96vw)}
+.log-body{min-width:0;overflow-wrap:anywhere}
+.log-body [hidden]{display:none!important}
+.log-tools,.log-tabs{display:flex;gap:12px;align-items:end;flex-wrap:wrap}
+.log-tools label{flex:1 1 180px;min-width:0}
+.log-tools button,.log-tabs button{min-height:44px}
+.log-tabs button{flex:1;white-space:nowrap}
+.log-tabs [aria-pressed=true]{background:#352447;border-color:#965bb3;color:#f5c8ff}
+.log-body select,.log-body input{min-width:0;max-width:100%}
+#log-count{font-size:13px;color:var(--cyan)}
+#log-results article{border-top:1px solid var(--line);padding:15px 0;font-size:14px}
+#log-results article p{margin:7px 0}
+#log-results small{color:var(--muted);font-size:13px;line-height:1.6}
+#log-results .row strong{min-width:0;overflow-wrap:anywhere}
+@media(max-width:580px){.log-tools label{flex-basis:100%}.log-tools button{width:100%}.log-tabs button{padding:10px 5px;font-size:13px}.log-tabs{gap:6px}.log-body input,.log-body select{font-size:16px}}
