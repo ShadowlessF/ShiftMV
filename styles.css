@@ -296,3 +296,48 @@ dialog:has(.log-body){width:min(800px,96vw)}
 #log-results small{color:var(--muted);font-size:13px;line-height:1.6}
 #log-results .row strong{min-width:0;overflow-wrap:anywhere}
 @media(max-width:580px){.log-tools label{flex-basis:100%}.log-tools button{width:100%}.log-tabs button{padding:10px 5px;font-size:13px}.log-tabs{gap:6px}.log-body input,.log-body select{font-size:16px}}
+
+/* Attendance operations */
+.ops-tools{display:grid;gap:12px;margin:0 0 18px}
+.ops-tools button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px}
+.ops-count{font-size:12px;border-radius:12px;padding:3px 8px;background:#972264;color:white}
+.ops-tools .notice{margin:0}
+.live-board{margin-bottom:18px;background:linear-gradient(110deg,#15192c,#181b30)}
+.live-board h2{display:flex;gap:10px;align-items:center;font-size:19px}
+.live-board h2:before{content:"";width:8px;height:8px;background:var(--green);border-radius:50%;box-shadow:0 0 12px #76e5b088}
+.live-board .panel-head{padding-block:16px}
+.live-board .panel-body{padding-block:16px}
+.live-counts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.live-counts div{border-radius:12px;border:1px solid var(--line);background:#111527;padding:13px 16px}
+.live-counts strong{display:block;font-size:29px;font-variant-numeric:tabular-nums;color:var(--cyan)}
+.live-counts span{font-size:12px;color:#c1c7e3}
+.live-counts div:nth-child(2) strong{color:var(--green)}
+.live-counts div:nth-child(3) strong{color:var(--warn)}
+.live-counts div:nth-child(4) strong{color:#ff8abc}
+.live-counts div:nth-child(5) strong{color:#c2a2ff}
+.live-board summary{cursor:pointer;color:#cdc2ff;font-size:14px;font-weight:600;padding:10px 0 4px}
+.ops-line{display:grid;gap:7px;grid-template-columns:minmax(0,1fr);padding:14px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere;font-size:14px}
+.ops-line small,.ops-line p,.monthly .hint{color:var(--muted);line-height:1.5}
+.ops-line .tag{justify-self:start}
+.ops-line .row:empty{display:none}
+.ops-line label,.ops-line select{min-width:0;max-width:100%}
+.site-fields[hidden]{display:none}
+.site-fields small{color:var(--muted)}
+dialog:has(.monthly),dialog:has(.swap-body){width:min(590px,96vw)}
+#month{color-scheme:dark}
+#attendance-slot .tag,.attendance-log .tag{margin-top:4px}
+@media(max-width:680px){
+ .live-counts{grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}
+ .live-counts div{grid-column:span 2;padding:9px 8px}
+ .live-counts div:nth-child(n+4){grid-column:span 3}
+ .live-counts strong{font-size:22px}
+ .live-counts span{font-size:11px}
+ .live-board h2{font-size:17px}
+ .live-board .panel-head button,.ops-tools button{flex:1;font-size:13px;padding:9px 7px}
+ .ops-tools .row{gap:7px}
+ .ops-line .row{gap:7px}
+ .ops-line button,.swap-body select,.monthly button,.monthly input{width:100%;min-height:44px}
+ .swap-body label,.monthly label{width:100%;min-width:0}
+ .ops-line .row label{flex-basis:100%}
+ #month{min-width:0}
+}

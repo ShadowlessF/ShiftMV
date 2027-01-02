@@ -1,3 +1,4 @@
+import {exceptionTags} from './operations.js';
 import {addDays,escapeHtml as e,shiftHours,today} from './core.js';
 
 const open=s=>s.checked_in_at&&!s.checked_out_at;
@@ -29,7 +30,7 @@ export function currentShift(rows,uid,now){
  return mine.find(open)||mine.find(s=>start(s)<=now&&now<end(s))||
   mine.find(s=>s.day===today())||mine.find(s=>start(s)>now);
 }
-export function timeCard(rows,uid,manager,demo,now=Date.now()){
+export function timeCard(rows,uid,manager,demo,now=Date.now(),rules={}){
  const s=currentShift(rows,uid,now);
  const ready=demo||!rows.length||'checked_in_at' in rows[0];
  const count=rows.filter(open).length;
@@ -49,10 +50,10 @@ export function timeCard(rows,uid,manager,demo,now=Date.now()){
   }
  }
  return '<section class="panel punch-card" aria-label="Shift attendance">'+
-  '<div class="punch-info"><span class="punch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg></span><div><h2>'+title+'</h2><p class="hint">'+detail+'</p></div></div>'+
+  '<div class="punch-info"><span class="punch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg></span><div><h2>'+title+'</h2><p class="hint">'+detail+'</p>'+(s&&ready?exceptionTags(s,rules)+(rules.geo&&!s.checked_in_at?'<p class="hint">Check-in uses your current location. Only the verification result is saved.</p>':''):'')+'</div></div>'+
   '<div class="punch-actions">'+action+(ready?'<button data-action="attendance">Attendance</button>':'')+'</div></section>';
 }
-export function attendanceLog(rows,week,person,manager,now=Date.now()){
+export function attendanceLog(rows,week,person,manager,now=Date.now(),rules={}){
  const last=addDays(week,6);
  const list=rows.filter(s=>s.day>=week&&s.day<=last).sort((a,b)=>Number(!!open(b))-Number(!!open(a))||start(a)-start(b));
  const total=list.reduce((ms,s)=>s.checked_out_at?ms+Date.parse(s.checked_out_at)-Date.parse(s.checked_in_at):ms,0);
@@ -61,7 +62,7 @@ export function attendanceLog(rows,week,person,manager,now=Date.now()){
   const state=shiftState(s,now);
   return '<li><div class="row between wrap"><strong>'+e(manager?person(s.user_id):s.label)+'</strong><span class="tag '+(open(s)?'approved':state==='No check-in'?'pending':'')+'">'+state+'</span></div>'+
    '<p>'+scheduled(s)+(manager?' · '+e(s.label):'')+'</p>'+
-   (s.checked_in_at?'<span class="actual-time">'+stamps(s,now)+'</span>':'')+'</li>';
+   (s.checked_in_at?'<span class="actual-time">'+stamps(s,now)+'</span>':'')+'<div>'+exceptionTags(s,rules)+'</div></li>';
  }
  return '<div class="attendance-log"><div class="row between"><button data-log-week="-1" aria-label="Previous attendance week">‹</button><strong>'+date(week)+' – '+date(last)+' '+last.slice(0,4)+'</strong><button data-log-week="1" aria-label="Next attendance week">›</button></div>'+
   '<p class="hint">Maldives time · Grouped by shift start date</p>'+
