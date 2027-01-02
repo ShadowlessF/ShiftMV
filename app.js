@@ -1,12 +1,14 @@
+import {defaults as attendanceDefaults,locationSettings,readAttendance,locate,verifyPosition,dashboard,reportDialog} from './operations.js';
+import {toolsBar,inbox,swapsPanel,demoSwap,demoAlerts} from './exchange.js';
 import {localActivity,openActivity} from './activity.js?v=2.8';
 import {subscriptionLink,openSubscriptions} from './subscriptions.js?v=2.8';
-import {timeCard,attendanceLog,demoPunch} from './attendance.js?v=2.6';
+import {timeCard,attendanceLog,demoPunch} from './attendance.js?v=3.0';
 import {staffingPanel,bindStaffing,readStaffCount,syncMinimum,teamSummary} from './staffing.js?v=2.5';
 import {icons,phoneRoster} from './phone.js';
 import {planWeek,assessLeave,defaultRules,availabilityFor} from './planner.js?v=2.6';
 import {rosterRulesPanel,readRules,copyHours,previewBody,coveragePanel} from './roster-ui.js';
 import {defaults,today,addDays,monday,daysBetween,shiftHours,shiftOverlapsLeave,escapeHtml as e,csvCell,availableDays,checkLeave,makeDemo} from './core.js';
-import {connect,call,loadWorkspace} from './cloud.js?v=2.8';
+import {connect,call,loadWorkspace} from './cloud.js?v=3.0';
 const $=s=>document.querySelector(s), root=$('#root'), modal=$('#modal');
 let client=null,db=null,demo=false,uid=null,cid=null,page='overview',week=monday(),authMode='login',busy=false,loadedAt=null,loadError='',recovering=false,generation=0,refreshing=false;
 const key='shiftmv-workspaces-demo-v1';
@@ -40,7 +42,7 @@ async function mutation(name,args,demoChange,form){
  try{
   if(demo){
    const previous=structuredClone(db), previousId=cid;
-   try{demoChange();persist();}catch(err){db=previous;cid=previousId;throw err;}
+   try{demoChange();demoAlerts(db,previous,cid);persist();}catch(err){db=previous;cid=previousId;throw err;}
   }else{const result=await call(name,args);if(name==='create_company'){cid=result;page='overview';}}
   close();
   if(!demo){try{await refresh();}catch(err){loadError='Saved, but the refreshed view could not be loaded. Please refresh.';notify(loadError);render();return;}}
@@ -124,23 +126,48 @@ function render(){
   void viewSubscriptions();
  }
  if(!company()||!member())return onboarding();
+ const keepDetails=$('#daily-detail')?.open;
  const m=member(),pending=ownLeaves().filter(l=>l.status==='pending').length;
  root.innerHTML='<div class="app"><aside class="sidebar">'+logo()+'<select class="company-select" id="company-switch" aria-label="Company">'+db.companies.filter(c=>db.members.some(m=>m.company_id===c.id&&m.user_id===uid&&m.active)).map(c=>'<option value="'+e(c.id)+'" '+(c.id===cid?'selected':'')+'>'+e(c.name)+'</option>').join('')+'</select><div><div class="nav-label">Your workspace</div><nav class="nav" aria-label="Workspace">'+Object.keys(titles).filter(k=>manager()||!['team','settings'].includes(k)).map(k=>'<button data-page="'+k+'" class="'+(page===k?'active':'')+'" '+(page===k?'aria-current="page"':'')+'><span class="nav-icon" aria-hidden="true">'+icons[k]+'</span>'+({overview:'Overview',roster:'Roster',team:'Team members',leave:'Time off',settings:'Settings'}[k])+(k==='leave'&&pending?'<span class="tag">'+pending+'</span>':'')+'</button>').join('')+'</nav></div><div class="sidebar-bottom">'+
- (demo?'<div class="demo-control"><strong>Demo workspace</strong><small style="display:block">Sample data · saved locally</small><select id="demo-role" aria-label="Demo role"><option value="admin" '+(manager()?'selected':'')+'>Owner view</option><option value="staff" '+(!manager()?'selected':'')+'>Staff view</option></select></div>':'<div class="cloud-account"><span class="hint">Your personal account</span><button class="ghost" data-action="accept">Check invitations</button></div>')+
+ (demo?'<div class="demo-control"><strong>Demo workspace</strong><small style="display:block">Sample data · saved locally</small><select id="demo-role" aria-label="Demo role"><option value="admin" '+(manager()?'selected':'')+'>Owner view</option><option value="staff" '+(uid==='person-1'?'selected':'')+'>Staff · Aisha</option><option value="peer" '+(uid==='person-2'?'selected':'')+'>Staff · Ibrahim</option></select></div>':'<div class="cloud-account"><span class="hint">Your personal account</span><button class="ghost" data-action="accept">Check invitations</button></div>')+
  '<div class="row profile">'+avatar(m)+'<div><strong>'+e(m.full_name)+'</strong><br><small>'+e(m.role)+' · '+(demo?'Demo':'Company member')+'</small></div></div><button class="ghost" data-action="signout">'+(demo?'Exit demo ↗':'Sign out ↗')+'</button></div></aside><div class="workspace"><header class="topbar"><div><strong>'+e(company().name)+'</strong><p>'+e(company().industry)+' <span class="muted"> / '+titles[page]+'</span></p></div><div class="sync"><i class="dot '+(!loadError?'pulse':'')+'"></i>'+e(demo?'Demo · saved in this browser':loadError?'Refresh needed':loadedAt?'Cloud · updated '+loadedAt.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):'Cloud workspace')+'</div><button class="ghost" data-action="refresh" aria-label="Refresh workspace">↻ Refresh</button>'+avatar(m)+'</header><div class="content">'+(loadError?'<div class="notice error" style="margin-bottom:20px">'+e(loadError)+'</div>':'')+({overview:overview,roster:roster,team:teamPage,leave:leavePage,settings:settingsPage}[page])()+'<p class="footer-note">'+(demo?'DEMO MODE · Changes are saved only in this browser.':'Company data is saved to the cloud. All times use Maldives local time.')+' · <a href="legacy-dashboard.html" target="_blank" rel="noopener">Original scheduling & cost demo ↗</a></p></div></div></div>';
+ if(keepDetails&&$('#daily-detail'))$('#daily-detail').open=true;
  if(page==='settings'&&manager())bindStaffing($('#settings-form'),team());
 }
 function title(text,sub,action=''){return '<div class="row between page-title page-'+page+'"><div><h1>'+text+'</h1><p>'+sub+'</p></div>'+action+'</div>';}
 function metric(label,value,sub,icon,highlight=false){return '<article class="panel metric '+(highlight?'metric-highlight':'')+'"><span class="metric-icon" aria-hidden="true">'+icon+'</span><small>'+label+'</small><div class="value">'+value+'</div><small>'+sub+'</small></article>';}
+function toolsContext(){
+ const admin=manager();
+ const staff=scoped('members').filter(m=>admin||m.user_id===uid);
+ return {cid,uid,staff,manager:admin,ready:demo||db.tools==='ready',name:company().name,shifts:shifts(),person,relative,
+  leaves:ownLeaves(),rules:{...attendanceDefaults,...company().settings.attendance},
+  peers:demo?scoped('members').filter(m=>m.active&&m.role==='staff'):scoped('peers'),
+  swaps:scoped('swaps').filter(r=>admin||[r.requester,r.peer].includes(uid)),
+  alerts:scoped('alerts').filter(n=>n.user_id===uid).slice(0,100)};
+}
+function panelContent(){
+ const ctx=toolsContext();
+ return toolsBar(ctx)+(ctx.manager&&page==='overview'?dashboard(ctx):'');
+}
+function staffPanel(){
+ tickAttendance.panel=panelContent();
+ return '<div id="staff-panel">'+tickAttendance.panel+'</div>';
+}
+async function swapAction(step,swap_id=null,shift_id=null,partner=null,form){
+ const c=toolsContext();
+ if(!c.ready)throw Error('Staff tools are unavailable.');
+ const args={cid,step,swap_id,shift_id,partner};
+ await mutation('shiftmv_swap',args,()=>{demoSwap(db,c,args);noteActivity('Shift swap · '+step);},form);
+}
 let logWeek;
 function attendanceCard(){
- tickAttendance.last=timeCard(shifts(),uid,manager(),demo);
+ tickAttendance.last=timeCard(shifts(),uid,manager(),demo,Date.now(),toolsContext().rules);
  return '<div id="attendance-slot">'+tickAttendance.last+'</div>';
 }
 function openAttendance(first){
  logWeek=first;
  const heading=manager()?'Team attendance':'My attendance';
- const body=attendanceLog(shifts(),logWeek,person,manager());
+ const body=attendanceLog(shifts(),logWeek,person,manager(),Date.now(),toolsContext().rules);
  if(modal.open){modal.querySelector('.dialog-body').innerHTML=body;modal.scrollTop=0;}
  else show(heading,body);
 }
@@ -151,17 +178,41 @@ async function punch(id,action,version,form){
   show('Check out now?','<form class="form-stack" id="checkout-form" data-id="'+e(id)+'" data-version="'+version+'"><p>End your attendance for '+e(s.label)+'? You can only check in once per shift.</p><div class="form-actions"><button type="button" data-action="close">Cancel</button><button class="primary" type="submit">Confirm check-out</button></div></form>');
   return;
  }
- await mutation('record_attendance',{shift_id:id,action,expected_version:version},()=>{
+ const ctx=toolsContext();
+ let position={};
+ if(action==='in'&&ctx.rules.geo){
+  if(!ctx.ready)throw Error('Location verification is unavailable. Refresh before checking in.');
+  const button=$('[data-punch="in"]');
+  if(button){button.disabled=true;button.textContent='Checking location…';}
+  try{
+   position=await locate();
+   if(cid!==ctx.cid||uid!==ctx.uid||!db)throw Error('Workspace changed. Try again.');
+   verifyPosition(ctx.rules,position);
+  }finally{
+   if(button){button.disabled=false;button.textContent='Check in';}
+  }
+ }
+ await mutation('record_attendance',{shift_id:id,action,expected_version:version,...position},()=>{
   const saved=JSON.parse(localStorage.getItem(key)||'null');
   if(saved&&JSON.stringify(saved)!==JSON.stringify(db))throw Error('Demo data changed. Refresh before checking attendance.');
   demoPunch(shifts(),uid,s,action);
+  if(action==='in'){s.site_verified=ctx.rules.geo;s.attendance_grace=ctx.rules.grace;}
  },form);
 }
 // Re-evaluate time boundaries while the page is open, without refreshing the whole roster.
 function tickAttendance(){
  const slot=$('#attendance-slot');
  if(!slot||document.hidden||modal.open||busy||!db)return;
- const html=timeCard(shifts(),uid,manager(),demo);
+ const html=timeCard(shifts(),uid,manager(),demo,Date.now(),toolsContext().rules);
+ const panel=$('#staff-panel');
+ if(panel){
+  const content=panelContent();
+  if(content!==tickAttendance.panel){
+   const opened=$('#daily-detail')?.open;
+   panel.innerHTML=content;tickAttendance.panel=content;
+   if(opened&&$('#daily-detail'))$('#daily-detail').open=true;
+  }
+ }
  if(html!==tickAttendance.last){slot.innerHTML=html;tickAttendance.last=html;}
 }
 setInterval(tickAttendance,5000);
@@ -171,7 +222,7 @@ function overview(){
  const hours=ws.reduce((a,s)=>a+shiftHours(s),0),onToday=shifts().filter(s=>s.day===today()).length;
  const days=Array.from({length:7},(_,i)=>addDays(week,i)),totals=days.map(d=>ws.filter(s=>s.day===d).reduce((a,s)=>a+shiftHours(s),0)),max=Math.max(1,...totals);
  return title('Your team, in rhythm.',e(fmtDay(today(),{weekday:'long',day:'numeric',month:'long',year:'numeric'})),manager()?'<button class="primary" data-action="new-shift">＋ Add a shift</button>':'<button class="primary" data-action="request-leave">＋ Request leave</button>')+
- platformLink()+attendanceCard()+
+ attendanceCard()+staffPanel()+platformLink()+
  '<section class="welcome"><div class="welcome-text"><div class="eyebrow">'+(manager()?'Your company at a glance':'Your personal workspace')+'</div><h2>Hello, '+e(me.full_name.split(' ')[0])+'. Let’s make it a good day.</h2><p>'+ (pending.length?'You have '+pending.length+' '+(manager()?'leave requests to review.':'leave requests awaiting a decision.'):'Your workspace is up to date. Here’s what’s happening with your team.')+'</p></div><div class="orbit" aria-hidden="true"></div><div class="orbit two" aria-hidden="true"></div><div class="floating-card" aria-hidden="true"><small>This week’s rhythm</small><strong>'+hours+' <span class="accent">hrs</span></strong><small>Across '+ws.length+' assignments</small></div></section>'+
  '<div class="metrics">'+metric(manager()?'Team members':'Annual days available',manager()?team().length:availableDays(ownLeaves(),uid,'annual',today().slice(0,4),settings),manager()?'Active in this company':'This calendar year','♧')+metric('Scheduled hours',hours+'<span style="font-size:16px;color:var(--muted)"> h</span>',fmtDay(week)+' – '+fmtDay(addDays(week,6)),'◷')+metric('Shifts today',onToday,'Maldives local time','▦')+metric('Pending leave',pending.length,manager()?'Awaiting a decision':'We’ll show the decision here','↗',true)+'</div>'+
  '<div class="grid2"><section class="panel"><div class="panel-head row between"><div><h2>This week’s rhythm</h2><small>Scheduled hours by day</small></div><button class="ghost" data-page="roster">View roster ↗</button></div><div class="panel-body"><div class="bar-chart">'+days.map((d,i)=>'<div class="bar-group"><small>'+totals[i]+'h</small><div class="bar" style="height:'+Math.max(3,totals[i]/max*100)+'px;animation-delay:'+i*.05+'s"></div><small>'+dayName(d)+'</small></div>').join('')+'</div></div></section><section class="panel"><div class="panel-head row between"><h2>Leave requests</h2><span class="tag">'+pending.length+' pending</span></div><div class="panel-body">'+(pending.slice(0,3).map(l=>'<div class="list-item"><div class="row"><span class="avatar pink">'+e(initials(person(l.user_id)))+'</span><div class="person-info"><p>'+e(person(l.user_id))+'</p><small>'+e(l.kind)+' · '+fmtDay(l.starts_on)+' – '+fmtDay(l.ends_on)+'</small></div><button class="ghost spacer" data-page="leave" aria-label="View leave request">↗</button></div></div>').join('')||'<div class="empty"><h3>All caught up.</h3><p>No pending requests.</p></div>')+'</div></section></div>'+
@@ -212,7 +263,7 @@ async function savePlan(form){
 function roster(){
  const days=Array.from({length:7},(_,i)=>addDays(week,i)),ws=shifts().filter(s=>days.includes(s.day));
  return title('Roster',manager()?'Generate a draft from opening hours or assign shifts by hand.':'Your shifts and approved time off.',manager()?'<div class="row wrap"><button data-action="new-shift">＋ Add shift</button><button class="primary" data-action="preview-roster">Auto-roster</button></div>':'<button class="primary phone-leave" data-action="request-leave">Request leave</button>')+
- attendanceCard()+
+ attendanceCard()+staffPanel()+
  (manager()?'<div class="panel planner-strip row between wrap"><div><strong>Auto-rostering</strong><p class="hint">'+(company().settings.autoRoster?'Company hours and staffing saved':'Default hours 06:00–22:00 daily · 1 person at a time')+' · '+team().filter(m=>availabilityFor(m,company().settings.autoRoster||defaultRules()).some(Boolean)).length+' included</p></div><button data-action="roster-settings">Opening hours & staffing</button></div>':'')+
  '<div class="panel roster-panel"><div class="toolbar"><div class="row"><button data-week="-1" aria-label="Previous week">‹</button><span class="week-label">'+fmtDay(week)+' – '+fmtDay(addDays(week,6))+'</span><button data-week="1" aria-label="Next week">›</button></div><div class="row"><button data-action="this-week">Today</button><button data-action="export" aria-label="Export CSV"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 16v5h16v-5"/></svg><span> Export CSV</span></button></div></div>'+
  phoneRoster({days,index:dayIndex,team:team(),shifts:shifts(),leaves:ownLeaves(),manager:manager(),fmtDay,today:today(),weeklyHours:company().settings.weeklyHours})+
@@ -238,7 +289,7 @@ function settingsPage(){
  if(!manager())return '';
  const c=company(),s=c.settings;
  return title('Make this workspace yours.','Company-specific settings for the way your team works.','<button data-action="new-company">＋ Add company</button>')+
- '<form id="settings-form" class="form-stack">'+staffingPanel(s,team())+'<div class="settings-grid"><section class="panel"><div class="panel-head"><h2>Company profile</h2></div><div class="panel-body form-stack"><label>Company name<input name="name" value="'+e(c.name)+'" required minlength="2" maxlength="100"></label><label>Business type<input name="industry" value="'+e(c.industry)+'" required maxlength="80"></label><label>Departments (one per line)<textarea name="departments" required>'+e(s.departments.join('\n'))+'</textarea></label><label>Weekly hours target<input type="number" name="weeklyHours" value="'+s.weeklyHours+'" required min="1" max="84" step=".5"></label><p class="hint">Used for roster warnings. This does not determine statutory working-hour limits or overtime pay.</p></div></section><section class="panel"><div class="panel-head"><h2>Leave policy</h2></div><div class="panel-body form-stack"><div class="form-row"><label>Annual allowance (days)<input name="annualDays" type="number" required min="0" max="365" value="'+s.annualDays+'"></label><label>Sick allowance (days)<input name="sickDays" type="number" required min="0" max="365" value="'+s.sickDays+'"></label></div><label>Annual leave notice (days)<input name="noticeDays" type="number" required min="0" max="365" value="'+s.noticeDays+'"></label><p class="hint">Calendar-year allowances. Pending and approved requests reserve days. Sick, unpaid and other leave do not use the annual notice period.</p><div class="notice">Confirm each company’s policy against applicable employment requirements before use. These settings are not legal certification.</div></div></section></div>'+
+ '<form id="settings-form" class="form-stack">'+staffingPanel(s,team())+locationSettings(s,demo||db.tools==='ready')+'<div class="settings-grid"><section class="panel"><div class="panel-head"><h2>Company profile</h2></div><div class="panel-body form-stack"><label>Company name<input name="name" value="'+e(c.name)+'" required minlength="2" maxlength="100"></label><label>Business type<input name="industry" value="'+e(c.industry)+'" required maxlength="80"></label><label>Departments (one per line)<textarea name="departments" required>'+e(s.departments.join('\n'))+'</textarea></label><label>Weekly hours target<input type="number" name="weeklyHours" value="'+s.weeklyHours+'" required min="1" max="84" step=".5"></label><p class="hint">Used for roster warnings. This does not determine statutory working-hour limits or overtime pay.</p></div></section><section class="panel"><div class="panel-head"><h2>Leave policy</h2></div><div class="panel-body form-stack"><div class="form-row"><label>Annual allowance (days)<input name="annualDays" type="number" required min="0" max="365" value="'+s.annualDays+'"></label><label>Sick allowance (days)<input name="sickDays" type="number" required min="0" max="365" value="'+s.sickDays+'"></label></div><label>Annual leave notice (days)<input name="noticeDays" type="number" required min="0" max="365" value="'+s.noticeDays+'"></label><p class="hint">Calendar-year allowances. Pending and approved requests reserve days. Sick, unpaid and other leave do not use the annual notice period.</p><div class="notice">Confirm each company’s policy against applicable employment requirements before use. These settings are not legal certification.</div></div></section></div>'+
  rosterRulesPanel(c,team())+
  '<section class="panel"><div class="panel-head row between"><h2>Shift patterns</h2><button type="button" data-action="add-pattern">＋ Add pattern</button></div><div class="panel-body stack" id="patterns">'+s.shiftPatterns.map(patternFields).join('')+'</div></section><section class="panel"><div class="panel-head"><h2>Company requirements & notes</h2></div><div class="panel-body"><label>Guidance visible to your staff<textarea name="requirements" maxlength="3000" placeholder="Uniforms, break arrangements, handovers, minimum coverage…">'+e(s.requirements)+'</textarea></label><p class="hint" style="margin-top:10px">Written guidance is shown to staff. Only the structured leave and scheduling rules above are enforced automatically.</p></div></section><div class="form-actions"><button type="submit" class="primary">Save company settings</button></div><p class="error-text" role="alert"></p></form>';
 }
@@ -263,9 +314,13 @@ function exportRoster(){
 async function signOut(){if(demo){location.replace('dashboard.html');return;}if(!demo&&client){await Promise.race([touch(true),new Promise(resolve=>setTimeout(resolve,2000))]);const {error}=await client.auth.signOut();if(error)throw error;}generation++;db=null;demo=false;uid=null;cid=null;authMode='login';loadError='';close();history.replaceState(null,'',location.pathname);auth();}
 document.addEventListener('change',event=>{
  const el=event.target;
+ if(el.name==='geo'){
+  const group=$('.site-fields');group.hidden=!el.checked;
+  for(const input of group.querySelectorAll('input'))input.disabled=!el.checked;
+ }
  if(el.id==='company-switch'){cid=el.value;jumpToToday();page='overview';render();window.scrollTo(0,0);}
  if(el.id==='demo-role'&&demo){
-  const next=el.value==='staff'?'person-1':'person-0';
+  const next=el.value==='staff'?'person-1':el.value==='peer'?'person-2':'person-0';
   const access=db.members.filter(m=>m.user_id===next&&m.active);
   if(!access.length){el.value=manager()?'admin':'staff';notify('No active sample profile for this view.');return;}
   uid=next;if(!member())cid=access[0].company_id;
@@ -276,6 +331,11 @@ document.addEventListener('change',event=>{
 document.addEventListener('click',async event=>{
  const b=event.target.closest('button');if(!b)return;
  try{
+ if(b.dataset.step){
+  const shift=b.closest('article')?.querySelector('select')?.value;
+  if(b.dataset.step==='offer'&&!shift)throw Error('Select a return shift.');
+  await swapAction(b.dataset.step,b.dataset.swap,shift||null,null,b.closest('article'));return;
+ }
  if(b.dataset.punch){if(!busy)await punch(b.dataset.id,b.dataset.punch,Number(b.dataset.version));return;}
  if(b.dataset.logWeek){openAttendance(addDays(logWeek,7*Number(b.dataset.logWeek)));return;}
  if(b.dataset.planMode){previewRoster(b.dataset.planMode==='rebuild');return;}
@@ -314,6 +374,22 @@ document.addEventListener('click',async event=>{
  if(b.dataset.revoke){const id=b.dataset.revoke;await mutation('revoke_invitation',{invitation_id:id},()=>{db.invitations=db.invitations.filter(i=>i.id!==id);});return;}
  if(b.dataset.deleteShift){const id=b.dataset.deleteShift;await mutation('delete_shift',{shift_id:id,expected_version:Number(b.dataset.version)},()=>{if(shifts().some(s=>s.id===id&&s.checked_in_at))throw Error('Shifts with recorded attendance cannot be removed.');db.shifts=db.shifts.filter(s=>s.id!==id);});return;}
  switch(b.dataset.action){
+ case 'monthly':if(manager())reportDialog(toolsContext(),show,modal);break;
+ case 'workplace':{
+  const f=b.closest('form');b.disabled=true;
+  try{
+   const p=await locate();if(!f.isConnected)return;
+   f.elements.lat.value=p.latitude.toFixed(6);f.elements.lon.value=p.longitude.toFixed(6);
+   notify('Workplace coordinates filled. Save the attendance rules to apply.');
+  }finally{b.disabled=false;}
+  break;
+ }
+ case 'inbox':show('Notifications',inbox(toolsContext()));break;
+ case 'swaps':show('Shift swaps',swapsPanel(toolsContext()));break;
+ case 'read-alerts':{
+  const alerts=toolsContext().alerts.filter(n=>!n.seen);
+  await mutation('shiftmv_read_alerts',{cid,ids:alerts.map(n=>n.id)},()=>alerts.forEach(n=>n.seen=true));break;
+ }
  case 'activity':await viewActivity();break;
  case 'subscriptions':await viewSubscriptions();break;
  case 'attendance':openAttendance(page==='roster'?week:monday());break;
@@ -339,6 +415,7 @@ document.addEventListener('submit',async event=>{
  const f=event.target;if(!(f instanceof HTMLFormElement))return;event.preventDefault();
  const values=Object.fromEntries(new FormData(f));const v=values;
  try{
+ if(f.id==='new-swap'){await swapAction('request',null,v.shift_id,v.partner,f);return;}
  if(f.id==='checkout-form'){await punch(f.dataset.id,'out',Number(f.dataset.version),f);return;}
  if(f.id==='apply-plan'){await savePlan(f);return;}
  if(f.id==='auth-form'){
@@ -405,7 +482,7 @@ document.addEventListener('submit',async event=>{
   if(!departments.length||departments.length>30||departments.some(d=>d.length>100))throw Error('Add 1–30 departments, up to 100 characters each.');
   const patterns=[...document.querySelectorAll('.pattern')].map(p=>({name:p.querySelector('.pattern-name').value.trim(),start:p.querySelector('.pattern-start').value,end:p.querySelector('.pattern-end').value}));
   if(patterns.some(p=>!p.name||p.start===p.end))throw Error('Every shift needs a name and different start and end times.');
-  const config={staffCount:readStaffCount(f),autoRoster:readRules(f,company().settings.autoRoster),weeklyHours:Number(v.weeklyHours),annualDays:Number(v.annualDays),sickDays:Number(v.sickDays),noticeDays:Number(v.noticeDays),departments,shiftPatterns:patterns,requirements:v.requirements.trim()};
+  const config={attendance:readAttendance(f,company().settings.attendance),staffCount:readStaffCount(f),autoRoster:readRules(f,company().settings.autoRoster),weeklyHours:Number(v.weeklyHours),annualDays:Number(v.annualDays),sickDays:Number(v.sickDays),noticeDays:Number(v.noticeDays),departments,shiftPatterns:patterns,requirements:v.requirements.trim()};
   await mutation('update_company',{cid,company_name:v.name.trim(),company_industry:v.industry.trim(),config,expected_version:company().version},()=>{Object.assign(company(),{name:v.name.trim(),industry:v.industry.trim(),settings:config,version:company().version+1});noteActivity('Company settings updated');},f);return;
  }
  }catch(error){formError(f,error);f.querySelector('.error-text')?.scrollIntoView({block:'nearest'});}

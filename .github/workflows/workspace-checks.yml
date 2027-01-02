@@ -54,9 +54,15 @@ jobs:
           node tests/prepare-activity.mjs > "$RUNNER_TEMP/reader.sql"
           psql -v ON_ERROR_STOP=1 -f "$RUNNER_TEMP/reader.sql"
           psql -v ON_ERROR_STOP=1 -f tests/activity.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/007_staff_operations.sql
+          psql -v ON_ERROR_STOP=1 -f tests/operations.sql
       - run: npx playwright install --with-deps chromium
       - name: Desktop and mobile browser checks
         run: npm run test:ui
+      - name: Verify Excel download
+        run: |
+          unzip -t test-results/staff-report.xlsx
+          python3 -c "import zipfile,xml.etree.ElementTree as xml; f=zipfile.ZipFile('test-results/staff-report.xlsx'); assert 'xl/worksheets/sheet3.xml' in f.namelist(); [xml.fromstring(f.read(p)) for p in f.namelist()]"
       - name: Save screenshots and browser report
         if: always()
         uses: actions/upload-artifact@v4
