@@ -50,6 +50,10 @@ jobs:
           node tests/prepare-subscriptions.mjs > "$RUNNER_TEMP/viewer.sql"
           psql -v ON_ERROR_STOP=1 -f "$RUNNER_TEMP/viewer.sql"
           psql -v ON_ERROR_STOP=1 -f tests/subscriptions.sql
+          psql -v ON_ERROR_STOP=1 -f tests/activity-bootstrap.sql
+          node tests/prepare-activity.mjs > "$RUNNER_TEMP/reader.sql"
+          psql -v ON_ERROR_STOP=1 -f "$RUNNER_TEMP/reader.sql"
+          psql -v ON_ERROR_STOP=1 -f tests/activity.sql
       - run: npx playwright install --with-deps chromium
       - name: Desktop and mobile browser checks
         run: npm run test:ui
