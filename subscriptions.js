@@ -11,27 +11,27 @@ export function subscriptionLink(access,setup){
 
 // This script is run by the project operator, never by the browser.
 // Only a validated UUID from auth.getUser() is interpolated, never URL parameters or an email.
-export function bindReader(sql,id){
+export function bindReader(sql,id,activity=false){
  if(!idPattern.test(id)||!sql.includes('-- ACCOUNT_BINDING'))throw Error('Could not prepare the setup. Refresh and try again.');
  return sql.replace('-- ACCOUNT_BINDING',`do $grant_reader$
 begin
  if not exists(select 1 from auth.users where id='${id}' and email_confirmed_at is not null)
   then raise exception 'Verify this ShiftMV account first'; end if;
- insert into public.shiftmv_subscription_reader(user_id) values('${id}');
-end $grant_reader$;`)+"\nselect 'ShiftMV subscription access enabled' as result;";
+ insert into public.${activity?'shiftmv_activity_reader':'shiftmv_subscription_reader'}(user_id) values('${id}');
+end $grant_reader$;`)+"\nselect 'ShiftMV "+(activity?'activity':'subscription')+" access enabled' as result;";
 }
 
-async function setupReader(body,user){
+export async function setupReader(body,user,activity=false){
  if(!user.email_confirmed_at||!user.email)throw Error('Confirm your ShiftMV email before setting up access.');
- const response=await fetch('./supabase/migrations/005_subscriptions.sql?v=2.7',{cache:'no-store'});
+ const response=await fetch(activity?'./supabase/migrations/006_activity_logs.sql?v=2.8':'./supabase/migrations/005_subscriptions.sql?v=2.7',{cache:'no-store'});
  if(!response.ok)throw Error('The setup file is unavailable. Try again after refreshing.');
- const sql=bindReader(await response.text(),user.id);
+ const sql=bindReader(await response.text(),user.id,activity);
  const host=new URL(window.SHIFTMV_CONFIG.supabaseUrl).hostname.split('.')[0];
  if(!body.isConnected)return;
- body.innerHTML=`<div class="form-stack"><p>Grant read-only access to all company subscriptions to <strong>${e(user.email)}</strong>.</p>
+ body.innerHTML=`<div class="form-stack"><p>Grant read-only access to all company ${activity?'activity logs':'subscriptions'} to <strong>${e(user.email)}</strong>.</p>
  <p class="notice">Only continue if this is your own verified account and you control the Supabase project. Never run a script supplied by another user.</p>
  <ol><li>Copy the setup below.</li><li>Open the <a target="_blank" rel="noopener noreferrer" class="accent" href="https://supabase.com/dashboard/project/${e(host)}/sql/new">Supabase SQL Editor ↗</a>. Paste into a new query and run it once.</li><li>Return here and select Check access.</li></ol>
- <details><summary>Review setup</summary><textarea readonly aria-label="Subscription setup SQL"></textarea></details>
+ <details><summary>Review setup</summary><textarea readonly aria-label="${activity?'Activity':'Subscription'} setup SQL"></textarea></details>
  <div class="row wrap"><button class="primary" id="copy-access">Copy setup</button><button id="check-access">Check access</button></div>
  <span class="hint" role="status"></span></div>`;
  const area=body.querySelector('textarea');

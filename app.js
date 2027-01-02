@@ -1,11 +1,12 @@
-import {subscriptionLink,openSubscriptions} from './subscriptions.js?v=2.7';
+import {localActivity,openActivity} from './activity.js?v=2.8';
+import {subscriptionLink,openSubscriptions} from './subscriptions.js?v=2.8';
 import {timeCard,attendanceLog,demoPunch} from './attendance.js?v=2.6';
 import {staffingPanel,bindStaffing,readStaffCount,syncMinimum,teamSummary} from './staffing.js?v=2.5';
 import {icons,phoneRoster} from './phone.js';
 import {planWeek,assessLeave,defaultRules,availabilityFor} from './planner.js?v=2.6';
 import {rosterRulesPanel,readRules,copyHours,previewBody,coveragePanel} from './roster-ui.js';
 import {defaults,today,addDays,monday,daysBetween,shiftHours,shiftOverlapsLeave,escapeHtml as e,csvCell,availableDays,checkLeave,makeDemo} from './core.js';
-import {connect,call,loadWorkspace} from './cloud.js?v=2.7';
+import {connect,call,loadWorkspace} from './cloud.js?v=2.8';
 const $=s=>document.querySelector(s), root=$('#root'), modal=$('#modal');
 let client=null,db=null,demo=false,uid=null,cid=null,page='overview',week=monday(),authMode='login',busy=false,loadedAt=null,loadError='',recovering=false,generation=0,refreshing=false;
 const key='shiftmv-workspaces-demo-v1';
@@ -31,7 +32,7 @@ function notify(message){$('#toast').textContent=message;clearTimeout(notify.tim
 function show(title,body){modal.innerHTML='<div class="panel-head"><h2 id="dialog-title">'+e(title)+'</h2><button class="ghost" data-action="close" aria-label="Close dialog">✕</button></div><div class="dialog-body">'+body+'</div>';modal.showModal();}
 function close(){modal.close();modal.innerHTML='';}
 function formError(form,error){let box=form.querySelector('.error-text');if(!box){box=document.createElement('p');box.className='error-text';box.setAttribute('role','alert');form.append(box);}box.textContent=error.message||String(error);}
-function noteActivity(description){db.activity.unshift({id:crypto.randomUUID(),company_id:cid,description,created_at:new Date().toISOString()});}
+function noteActivity(description){db.activity.unshift({id:crypto.randomUUID(),company_id:cid,actor_id:uid,description,created_at:new Date().toISOString()});}
 function persist(){localStorage.setItem(key,JSON.stringify(db));}
 async function mutation(name,args,demoChange,form){
  if(busy)return;
@@ -78,10 +79,31 @@ function auth(){
  (authMode==='login'?'<button class="ghost sub-link" data-auth="reset">Forgot password?</button>':authMode!=='password'?'<button class="ghost sub-link" data-auth="login">Back to sign in</button>':'')+
  '<hr class="divider"><div class="row"><button data-demo="admin" style="flex:1">Explore admin demo</button><button data-demo="staff" style="flex:1">Staff demo</button></div><p class="footer-note">Demo data stays in this browser. No real accounts are created.<br><a href="./">← Back to ShiftMV</a></p></div></section></div>';
 }
+const activitySetup=new URLSearchParams(location.search).get('activity')==='setup';
+let activityOpened=false,lastTouch='',touchTime=0;
+async function touch(signingOut=false){
+ if(demo||!client||!uid||(!cid&&!signingOut)||!['company','allowed'].includes(db?.logAccess))return;
+ const key=uid+'/'+cid;
+ if(!signingOut&&(document.hidden||lastTouch===key&&Date.now()-touchTime<20000))return;
+ lastTouch=key;touchTime=Date.now();
+ try{await call('shiftmv_touch',{workspace:cid,signing_out:signingOut});}
+ catch{lastTouch='';} // A connection issue must never prevent opening or leaving the workspace.
+}
+setInterval(()=>void touch(),30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)void touch();});
+function activityLink(){
+ if(!manager()&&(demo||(!activitySetup&&db.logAccess!=='allowed')))return '';
+ const label=!demo&&db.logAccess==='allowed'?'All companies':'Workspace';
+ return '<div class="subscription-entry"><span>'+label+'</span><button data-action="activity">Activity logs</button></div>';
+}
+function viewActivity(){
+ return openActivity({modal,show,user:db.user,access:db.logAccess,setup:activitySetup&&!demo,workspace:manager()?cid:null,call,demo,
+  fallback:()=>localActivity(company(),scoped('members'),shifts(),scoped('activity'))});
+}
 const subscriptionSetup=new URLSearchParams(location.search).get('subscriptions')==='setup';
 let openedSubscriptions=false;
 function platformLink(){
- return demo?'':subscriptionLink(db.subscriptionAccess,subscriptionSetup);
+ return activityLink()+(demo?'':subscriptionLink(db.subscriptionAccess,subscriptionSetup));
 }
 function viewSubscriptions(){
  if(demo||!db)return;
@@ -93,7 +115,11 @@ function onboarding(){
 function createCompanyForm(){return '<form id="company-form" class="panel panel-body form-stack"><label>Company name<input name="name" minlength="2" maxlength="100" required placeholder="Your business name"></label><label>Your name<input name="person" maxlength="100" required></label><label>Business type<select name="industry">'+['Café & restaurant','Retail','Hospitality','Salon & wellness','Office & services','Other'].map(v=>'<option>'+v+'</option>').join('')+'</select></label><button type="submit" class="primary">Create company workspace</button><p class="error-text" role="alert"></p></form>';}
 function render(){
  if(!db)return auth();
- if(subscriptionSetup&&!demo&&!openedSubscriptions&&!modal.open){
+ void touch();
+ if(activitySetup&&!demo&&!activityOpened&&!modal.open){
+  activityOpened=true;
+  void viewActivity();
+ }else if(subscriptionSetup&&!demo&&!openedSubscriptions&&!modal.open){
   openedSubscriptions=true;
   void viewSubscriptions();
  }
@@ -234,7 +260,7 @@ function exportRoster(){
  const rows=[['Company','Employee','Department','Date','Shift','Start (Maldives)','End (Maldives)','Hours'],...shifts().filter(s=>s.day>=week&&s.day<=addDays(week,6)).map(s=>[company().name,person(s.user_id),scoped('members').find(m=>m.user_id===s.user_id)?.department,s.day,s.label,time(s.start_time),time(s.end_time),shiftHours(s)])];
  const url=URL.createObjectURL(new Blob([rows.map(r=>r.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='ShiftMV-'+week+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-async function signOut(){if(demo){location.replace('dashboard.html');return;}if(!demo&&client){const {error}=await client.auth.signOut();if(error)throw error;}generation++;db=null;demo=false;uid=null;cid=null;authMode='login';loadError='';close();history.replaceState(null,'',location.pathname);auth();}
+async function signOut(){if(demo){location.replace('dashboard.html');return;}if(!demo&&client){await Promise.race([touch(true),new Promise(resolve=>setTimeout(resolve,2000))]);const {error}=await client.auth.signOut();if(error)throw error;}generation++;db=null;demo=false;uid=null;cid=null;authMode='login';loadError='';close();history.replaceState(null,'',location.pathname);auth();}
 document.addEventListener('change',event=>{
  const el=event.target;
  if(el.id==='company-switch'){cid=el.value;jumpToToday();page='overview';render();window.scrollTo(0,0);}
@@ -288,6 +314,7 @@ document.addEventListener('click',async event=>{
  if(b.dataset.revoke){const id=b.dataset.revoke;await mutation('revoke_invitation',{invitation_id:id},()=>{db.invitations=db.invitations.filter(i=>i.id!==id);});return;}
  if(b.dataset.deleteShift){const id=b.dataset.deleteShift;await mutation('delete_shift',{shift_id:id,expected_version:Number(b.dataset.version)},()=>{if(shifts().some(s=>s.id===id&&s.checked_in_at))throw Error('Shifts with recorded attendance cannot be removed.');db.shifts=db.shifts.filter(s=>s.id!==id);});return;}
  switch(b.dataset.action){
+ case 'activity':await viewActivity();break;
  case 'subscriptions':await viewSubscriptions();break;
  case 'attendance':openAttendance(page==='roster'?week:monday());break;
  case 'close':close();break;
@@ -393,7 +420,7 @@ async function boot(){
    if(demo)return;
    if(event==='SIGNED_IN'&&uid&&session?.user?.id!==uid){close();location.reload();return;}
    if(event==='PASSWORD_RECOVERY'){close();recovering=true;authMode='password';auth();}
-   if(event==='SIGNED_OUT'){close();openedSubscriptions=false;generation++;db=null;uid=null;cid=null;authMode='login';auth();}
+   if(event==='SIGNED_OUT'){close();openedSubscriptions=false;activityOpened=false;lastTouch='';generation++;db=null;uid=null;cid=null;authMode='login';auth();}
   });
   const {data:{session},error}=await client.auth.getSession();if(error)throw error;
   if(session&&!recovering){await call('accept_invitations');await refresh();render();}else if(!recovering)auth();
